@@ -3,6 +3,7 @@
  * z: 0 the whole code, 1 as deep as it goes */
 #ifndef FLY_H
 #define FLY_H
+#include "sky.h"
 #include "world.h"
 typedef struct { float x, y, z, a; float ground; } Eye;   /* a: heading, radians. ground: the height it hovers over */
 float fly_wide(float z);                         /* how much of the world fits across the screen */
@@ -12,4 +13,5 @@ int   fly_where(const Eye *e, float x, float y, float h, float *sx, float *sy, f
 void  fly_glow(float sx, float sy, float r, float k);     /* light from inside, as through skin */
 extern uint32_t BONE, INK_, FAINT, BLUSH;
 void  fly_start(void);
+void  fly_sky(const Sky *s);                     /* another sky. It's looked at while drawing, so it must stay */
 #endif

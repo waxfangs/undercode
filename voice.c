@@ -1,5 +1,6 @@
 /* UNDERCODE - see voice.h */
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "par.h"
@@ -362,7 +363,9 @@ float *voice_scan(const World *w, const float *mother, const Ear *at, float fx, 
     uint32_t seed = w->seed ^ (uint32_t)(int32_t)floorf(fx / wide * 23) * 7919u ^ (uint32_t)(int32_t)floorf(fy / wide * 23) * 104729u ^ (uint32_t)(int32_t)(at->z * 40) * 1299709u;
     if (lives) { seed = lead[0].seed; kind = (seed >> 11) % 9 ? planet_home(&p, seed >> 13) : (int)((seed >> 13) % SPECIES); }      /* now and then a stranger, from another planet */
     if (roll) { kind = (kind + (int)roll * 5) % SPECIES; seed += roll * 2654435761u; }                                           /* another ear */
-    species_name(&p, kind, seed, name, name_n);
+    char who[40]; species_name(&p, kind, seed, who, sizeof(who)); snprintf(name, (size_t)name_n, "%s", who);
+    /* another ear, and sometimes a law from somewhere else comes along */
+    if (roll && (seed >> 7) % 100 < 55) { int l = 1 + (int)((seed >> 14) % (LAWS - 1)); if (l != p.law && l != L_HEAVY && l != L_THIN) { p.law2 = l; snprintf(name, (size_t)name_n, "%s %s", law_word(l), who); } }
     float up = planet_note(&p, pitch) / p.root;
 #define HEAR(kd, sd, bz, gain) do { if ((kd) == S_DUST) dust(w, mother, at, fx, fy, wx, wy, pitch, bz, sd, ring, n, gain, drop); else species_sing(kd, w, &p, sd, fx, fy, at->a, wx, wy, up, bz, ring, n, gain, drop); } while (0)
     HEAR(kind, seed, size, 1.f);

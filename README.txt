@@ -1,4 +1,4 @@
-UNDERCODE 0.5.0
+UNDERCODE 0.6.0
 Scan a barcode or a QR code. Fall into it. It's a cold white planet, and there are sounds on it.
 
   Copy the Apps folder onto the Brick Pro's SD card, over the old one. What you've collected stays.
@@ -15,7 +15,7 @@ FLYING        You're in the ship, looking out. Left stick flies. Right stick: up
 A: SCAN       The ship stops and shines a light on the ground. You hear what's in the light, and only that.
               LEFT STICK moves the light. Let go near a sign of life and it settles on it.
               RIGHT STICK sizes it: sideways wider, up longer.
-              A takes it aboard.   X surprises you: the same place, heard by another ear.   B leaves.
+              A takes it aboard.   X surprises you: the same place, heard by another ear, sometimes under a law from somewhere else.   B leaves.
               Want to shape it? D-pad up/down picks a knob, left/right turns it:
                  note (on the planet's own scale), motion (still to swarm), time (0.25 to 16 s), echo, light (dark to thin), crush, play (loop or once)
               Edges, towers and cracks say more than bare ground.
@@ -23,13 +23,19 @@ A: SCAN       The ship stops and shines a light on the ground. You hear what's i
 PLANETS       Every code has its own root note, its own scale (14 kinds, some with no octaves at all), its own materials, air and
               gravity, four species at home there, and a law of nature that bends everything you hear on it:
                  clear air, heavy, thin, under water, time runs backwards, mirror images, frozen, time is broken,
-                 rust, magnetic, the air bends, shadows
+                 rust, magnetic, the air bends, shadows, tides, everything is answered, the light flickers,
+                 space is folded, the air has a mouth, every sound climbs stairs
+              About one planet in five has two laws at once.
+              Look up: the sky is the law. A black sun, a moon too close, the land hanging upside down over you.
               Far out, the line in red tells you the law and who lives there. The species:
                  singing ground  a point circles over the hills, and its path is the sound wave
                  bells, strings, bowing   glass, iron, wood, skin, bronze, bone, ice, stone, wire or salt
-                 choir           throats whose mouths follow the ground
+                 choir           throats whose mouths follow the ground: chanting, whispering, babbling, crying, overtones
                  aurora          the patch as a picture of sound: across is time, away is pitch
-                 creatures, rain, machines, growls, storms, dust
+                 storms          pipes of wind, thunder, sand, sparks, sirens, singing wires
+                 whales, insects, speech   (nobody knows the language)
+                 organs, music boxes, lava
+                 creatures, rain, machines, growls, dust
                  signals         somebody is sending, and what they send is the code
               The land is the score: steps in the ground are the notes, high ground is high, the code's blacks and whites are the beat.
               A sign of life in the light sings first. Now and then it's a stranger from another planet.

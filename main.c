@@ -6,6 +6,8 @@
 #include <math.h>
 #include <pthread.h>
 #include <signal.h>
+#include <sys/resource.h>
+#include <sys/syscall.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -65,12 +67,15 @@ enum { J_MOTHER = 1, J_SCAN };
 typedef struct { int what, body, pitch, size, n; Shape shape; uint32_t roll; Ear at; float fx, fy, wx, wy; const float *mother; char code[CODE_MAX]; } Job;
 static pthread_mutex_t jl = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t jgo = PTHREAD_COND_INITIALIZER, jover = PTHREAD_COND_INITIALIZER;
-static Job jwant; static int jnew, jbusy, jquit, jout_what, jout_n; static float *jout; static char jout_name[40], heard_name[40], home_is[160];
+static Job jwant; static int jnew, jbusy, jquit, jout_what, jout_n; static float *jout; static char jout_name[40], heard_name[40], home_is[260];
 static volatile int jdrop;
+static Sky sky, sky_next;
+static double jtook;
 
 static void *worker(void *x)
 {
     static Job j; (void)x;
+    setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 5);     /* flying comes first */
     pthread_mutex_lock(&jl);
     while (!jquit) {
         if (!jnew) { pthread_cond_wait(&jgo, &jl); continue; }
@@ -78,9 +83,12 @@ static void *worker(void *x)
         pthread_mutex_unlock(&jl);
         World w; int n = MOTHER; char nm[40] = "";
         world_make(&w, j.code, j.body);
+        double began = now_s();
+        if (j.what == J_MOTHER) { Planet p; planet_of(&w, &p); sky_paint(&sky_next, &p, w.seed); }
         float *o = j.what == J_MOTHER ? voice_mother(&w) : (n = j.n, voice_scan(&w, j.mother, &j.at, j.fx, j.fy, j.wx, j.wy, j.pitch, j.size, &j.shape, j.roll, j.n, nm, sizeof(nm), &jdrop));
         world_free(&w);
         pthread_mutex_lock(&jl);
+        jtook = now_s() - began;
         free(jout); jout = o; jout_what = o ? j.what : 0; jout_n = n; snprintf(jout_name, sizeof(jout_name), "%s", nm);
         if (jnew || jdrop) { free(jout); jout = NULL; jout_what = 0; }
         jbusy = 0;
@@ -150,7 +158,7 @@ static void enter(const char *code, int as)      /* a new place */
     vx = vy = vz = va = 0;
     codes_about(code, title, sizeof(title), more, sizeof(more));
     Planet p; planet_of(&world, &p); home_is[0] = 0;        /* who lives here */
-    snprintf(home_is, sizeof(home_is), "%s     ", planet_law_says(&p));
+    snprintf(home_is, sizeof(home_is), "%s%s%s     ", law_says(p.law), p.law2 > 0 ? ", " : "", p.law2 > 0 ? law_says(p.law2) : "");
     for (int i = 0; i < 4; i++) { char b[40]; species_name(&p, p.home[i], ~0u, b, sizeof(b)); size_t l = strlen(home_is); snprintf(home_is + l, sizeof(home_is) - l, "%s%s", i ? ", " : "", b); }
     j.what = J_MOTHER; j.body = world.body; snprintf(j.code, sizeof(j.code), "%s", code);
     job(&j);
@@ -246,13 +254,14 @@ static void draw_crumbs(void)                    /* bits that have come loose an
 {
     float wide = fly_wide(eye.z), lv = log2f(wide), show = ease(.2f, .42f, eye.z);
     if (show <= 0) return;
+    Planet pl; planet_of(&world, &pl); int mist = pl.law == L_FROZEN;                /* there, even they hang still */
     for (int q = 0; q < 2; q++) {
         int L = (int)floorf(lv) + q; float cell = powf(2, L) * .16f, f = lv - floorf(lv), a = (q ? f : 1 - f) * show;
         int i0 = (int)floorf(eye.x / cell), j0 = (int)floorf(eye.y / cell);
         for (int j = j0 - 5; j <= j0 + 5; j++) for (int i = i0 - 5; i <= i0 + 5; i++) {
             Rnd r; rnd_seed(&r, world.seed ^ (uint32_t)(i * 7919 + L * 31), (uint32_t)j);
             if (rf(&r) > .5f) continue;
-            float x = (i + rf(&r)) * cell, y = (j + rf(&r)) * cell, u = rf(&r) * 6.28f, up = .02f + .16f * rf(&r) * rf(&r), big = .5f + rf(&r), sx, sy, sz, t = (float)T;
+            float x = (i + rf(&r)) * cell, y = (j + rf(&r)) * cell, u = rf(&r) * 6.28f, up = .02f + .16f * rf(&r) * rf(&r), big = .5f + rf(&r), sx, sy, sz, t = mist ? 0 : (float)T;
             if (fabsf(x) > world.w / 2 || fabsf(y) > world.h / 2) continue;
             if (!fly_where(&eye, x, y, eye.ground, &sx, &sy, &sz)) continue;
             sy -= up * sz * wide * .5f + 7 * sinf(t * .5f + u) + 20 * show;
@@ -300,10 +309,39 @@ static void hull_rows(int n, void *arg)
     }
 }
 static float inside(void) { return mode == AT_SCAN ? 1 : ease(.04f, .20f, eye.z); }
+enum { HP = 40 };                                /* room to lean */
+static struct { int sill; uint8_t g[SH + 2 * HP][SW + 2 * HP], a[SH + 2 * HP][SW + 2 * HP]; int16_t l[SH + 2 * HP], r[SH + 2 * HP]; } frame_[2];
+static void frame_row(int y, void *arg)
+{
+    int k = *(const int *)arg; float bot = frame_[k].sill, top = -26, W = 532, cx = SW / 2 + HP, cy = (top + bot) / 2 + HP, H = (bot - top) / 2, v = fabsf(y - cy) / H, v6 = v * v * v * v * v * v;
+    frame_[k].l[y] = 0; frame_[k].r[y] = SW + 2 * HP;
+    for (int x = 0; x < SW + 2 * HP; x++) {
+        float u = fabsf(x - cx) / W, u6 = u * u * u * u * u * u, s = u6 + v6 + 1e-9f, d = (powf(s, 1 / 6.f) - 1) * (u6 * W + v6 * H) / s, a = clamp(d + 1, 0, 1);
+        frame_[k].a[y][x] = (uint8_t)(255 * a); frame_[k].g[y][x] = (uint8_t)(d < 2 ? 20 : d < 6 ? 252 : (int)clamp(241 - (d - 6) * .22f, 206, 241));
+        if (a > 0 && x < (int)cx) frame_[k].l[y] = (int16_t)(x + 1);
+        if (a > 0 && x >= (int)cx && frame_[k].r[y] == SW + 2 * HP) frame_[k].r[y] = (int16_t)x;
+    }
+}
+static int lay_k, lay_x, lay_y;
+static void frame_lay(int n, void *arg)
+{
+    (void)arg;
+    for (int y = SH * n / 16; y < SH * (n + 1) / 16; y++) {
+        int fy = y - lay_y + HP; const uint8_t *g = frame_[lay_k].g[fy] + HP - lay_x, *a = frame_[lay_k].a[fy] + HP - lay_x; uint32_t *p = screen + y * SW;
+        int l = frame_[lay_k].l[fy] - HP + lay_x, r = frame_[lay_k].r[fy] - HP + lay_x;
+        for (int side = 0; side < 2; side++) for (int x = side ? (r < l ? l : r < 0 ? 0 : r) : 0, e = side ? SW : l > SW ? SW : l; x < e; x++) { uint32_t v = g[x], c = RGB(v << 16 | v * 247 / 250 << 8 | v * 242 / 250); p[x] = a[x] == 255 ? c : mix(p[x], c, a[x]); }
+    }
+}
 static void draw_hull(void)
 {
     float in = inside();
     if (in <= .01f) return;
+    int k = mode == AT_SCAN, want = k ? 628 : 728;
+    if (in >= .999f && fabsf(sill - want) < .7f && fabsf(bank) < 1.4f) {
+        if (frame_[k].sill != want) { frame_[k].sill = want; par(SH + 2 * HP, frame_row, &k); }
+        lay_k = k; lay_x = (int)lrintf(bank * 26); lay_y = (int)lrintf(sway * 10); lay_y = lay_y > HP ? HP : lay_y < -HP ? -HP : lay_y;
+        par(16, frame_lay, NULL); return;
+    }
     par(16, hull_rows, &in);
 }
 static void draw_hold(void)                      /* what's aboard: a small barcode on the console that grows */
@@ -700,8 +738,8 @@ int main(void)
 
         /* ---- what was being made */
         int what, n; float *o = job_done(&what, &n);
-        if (o && what == J_MOTHER) mother = o;
-        else if (o && what == J_SCAN && mode == AT_SCAN) { patch.busy = 0; if (patch.stale) free(o); else { free(piece); piece = o; piece_n = n; play_piece(piece, n); play_edges(0, n, once ? 1 : 2); play_wake(); } }
+        if (o && what == J_MOTHER) { mother = o; memcpy(&sky, &sky_next, sizeof(sky)); fly_sky(&sky); have_land = 0; }
+        else if (o && what == J_SCAN && mode == AT_SCAN) { patch.busy = 0; nlog("%s: %.1f s of sound took %.2f s", heard_name, n / (double)RATE, jtook); if (patch.stale) free(o); else { free(piece); piece = o; piece_n = n; play_piece(piece, n); play_edges(0, n, once ? 1 : 2); play_wake(); } }
         else free(o);
         play_tick(T);
         if (play_lost()) { air_on = 0; quiet(); calm = 1; if (mode == AT_SCAN) mode = AT_WORLD; say("unplugged, so it went quiet"); }     /* never suddenly out loud */
@@ -738,7 +776,10 @@ int main(void)
             float open = mode == AT_WORLD ? (float)(T - born) / .95f : 1;
             if (open < 1) draw_slit(0, .002f + open * open * 1.25f, 1);
             else {
-                memcpy(screen, land, sizeof(screen));
+                if (sky.sway > 0 && eye.z > .1f) {         /* seen through water: the rows drift */
+                    float amp = 5 * sky.sway * ease(.1f, .35f, eye.z);
+                    for (int y = 0; y < SH; y++) { int s = (int)lrintf(amp * sinf(y * .021f + (float)T * 1.1f) + amp * .5f * sinf(y * .057f - (float)T * .7f)), n2 = SW - abs(s); uint32_t *d = screen + y * SW, *f = land + y * SW; if (s >= 0) { memcpy(d + s, f, (size_t)n2 * 4); for (int x = 0; x < s; x++) d[x] = f[0]; } else { memcpy(d, f - s, (size_t)n2 * 4); for (int x = n2; x < SW; x++) d[x] = f[SW - 1]; } }
+                } else memcpy(screen, land, sizeof(screen));
                 draw_life(); if (mode == AT_WORLD) draw_crumbs(); else draw_scan();
                 draw_hull(); draw_fetch(); draw_hold();
             }
