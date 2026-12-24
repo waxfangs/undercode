@@ -3,7 +3,7 @@ CC     ?= gcc
 CFLAGS ?= -O2
 CFLAGS += -Wall -Wextra -Wno-format-truncation -std=gnu99 -D_GNU_SOURCE
 SDLCFG ?= sdl2-config
-SRC = main.c world.c fly.c voice.c play.c sliver.c codes.c scan.c keep.c about.c qr.c gfx.c par.c input.c light.c linemix.c volkeys.c battery.c log.c
+SRC = main.c world.c fly.c voice.c play.c sliver.c voyage.c codes.c scan.c keep.c about.c qr.c gfx.c par.c input.c light.c linemix.c volkeys.c battery.c log.c
 HDR = $(wildcard *.h)
 SDLINC ?= $(shell $(SDLCFG) --cflags)
 SDLLIB ?= $(shell $(SDLCFG) --libs)

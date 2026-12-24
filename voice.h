@@ -1,4 +1,4 @@
-/* UNDERCODE - what the place sounds like.
+/* UNDERCODE - what the place sounds like. While you fly there's only cold air (voice_air). A scan hears one patch of ground (voice_scan).
  * Far out: a tone. Its wave is the line across the middle of the screen, black pushes, white pulls.
  * Further in: the tone frays and falls apart into grains. Each grain is struck out of the ground somewhere near you:
  * high things are high, holes are low, left is left. */
@@ -6,7 +6,7 @@
 #define VOICE_H
 #include "world.h"
 #define RATE 48000
-#define CLOUDS 6
+#define CLOUDS 0
 #define MOTHER (12 * RATE)
 typedef struct { float x, y, z, a; } Ear;        /* like the eye: where, how deep, which way */
 typedef struct { float x, y, k; int who; } Spark;        /* a grain that just started, for the eye */
@@ -21,9 +21,15 @@ void voice_ear(Engine *e, int who, const Ear *at, float loud);          /* 0: yo
 void voice_jump(Engine *e, int who);             /* be there now, don't glide */
 void voice_shape(Engine *e, int pitch, int size);        /* pitch: steps on a just scale, 0 is plain. size: -4 short .. 4 long */
 void voice_narrow(Engine *e, float k);           /* how much of the screen it listens to, 1: as usual */
+void voice_box(Engine *e, float cx, float cy, float wx, float wy);        /* hears only what's in this patch, turned the way the ear is. wx 0: no patch */
+void voice_air(Engine *e, float loud, float deep, float rush);           /* 0..1 each */
 void voice_seed(Engine *e, uint32_t s);
 void voice_run(Engine *e, float *o, int n);      /* stereo, adds nothing: overwrites */
 int  voice_spark(Engine *e, Spark *s);           /* 1: here's one (from the main thread, no lock) */
+typedef struct { int echo, light, crush; } Shape;         /* echo 0..5, light -5 dark .. 5 thin, crush 0..5. All 0: as it was found */
+/* a patch of ground as a loop whose end already meets its start, LEAD frames of what comes before its loop, then n. at: the eye. fx, fy: the patch's middle, wx, wy: its size */
+float *voice_scan(const World *w, const float *mother, const Ear *at, float fx, float fy, float wx, float wy, int pitch, int size, const Shape *shape, uint32_t roll, int n, volatile int *drop);
+#define LEAD (RATE / 10)
 float voice_hz(const World *w, int pitch);
 const char *voice_pitch_name(int pitch);
 #define PITCH_LO (-14)

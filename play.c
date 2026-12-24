@@ -26,9 +26,6 @@ static Engine *eng;
 static float *piece, *old_piece; static int piece_n, pa, pb, ponce; static long ppos; static float pmix;
 static int jumped; static float la, lb, oa, ob;   /* cut from one spot to another: the step is smoothed away */
 static int stopping;
-/* what was just played, the last minute of it */
-#define TAKE (60 * RATE)
-static float *take; static volatile int take_w, take_n, take_hold;
 static float level;                              /* the volume, gliding */
 static volatile float want_level;
 static volatile int at_end;
@@ -66,7 +63,6 @@ static void callback(void *u, Uint8 *stream, int len)
     if (eng && pmix < 1) voice_run(eng, o, n); else memset(o, 0, (size_t)len);
     for (int i = 0; i < n; i++) {
         float l = o[2 * i], r = o[2 * i + 1];
-        if (take && !take_hold && !piece && pmix <= 0 && !stopping) { take[2 * take_w] = l; take[2 * take_w + 1] = r; take_w = take_w + 1 < TAKE ? take_w + 1 : 0; if (take_n < TAKE) take_n++; }
         if (piece || pmix > 0) {
             pmix += piece ? .0004f : -.0004f;
             if (pmix > 1) pmix = 1;
@@ -193,13 +189,12 @@ void play_open(Engine *e)
     nlog("audio driver: %s", SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "none");
     volkeys_open();
     set_level();
-    take = malloc((size_t)TAKE * 2 * sizeof(float));
 }
 void play_close(void)
 {
     if (dev) { stopping = 1; SDL_Delay(200); }
     all_quiet();
-    free(piece); free(old_piece); free(take); take = NULL; piece = old_piece = NULL;
+    free(piece); free(old_piece); piece = old_piece = NULL;
     line_mix_restore();
     volkeys_close();
 }
@@ -284,19 +279,3 @@ int play_volume(int by) { play_set_volume(vol + by); return vol; }
 const char *play_where(void) { return where; }
 int play_on_dongle(void) { return dev && dongle; }
 int play_lost(void) { int l = lost; lost = 0; return l; }
-float *play_taken(int *n)
-{
-    int m = take_n;
-    if (!take || m < RATE / 2) return NULL;
-    take_hold = 1;
-    SDL_Delay(30);                               /* the callback is past it now */
-    m = take_n;
-    int from = m < TAKE ? (take_w - m + TAKE) % TAKE : take_w;
-    float *o = calloc((size_t)(LEAD + m) * 2, sizeof(float));
-    for (int i = 0, j = from; o && i < m; i++) { o[2 * (LEAD + i)] = take[2 * j]; o[2 * (LEAD + i) + 1] = take[2 * j + 1]; if (++j == TAKE) j = 0; }
-    if (o) take_n = 0;                           /* the next one starts here */
-    take_hold = 0;
-    *n = m;
-    return o;
-}
-void play_forget(void) { take_n = 0; }

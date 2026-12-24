@@ -186,6 +186,26 @@ float world_height(const World *w, float x, float y, float fine)
     return h;
 }
 
+int world_life(const World *w, float x, float y, float wide, float reach, Spot *o, int max)
+{
+    int n = 0; float lv = log2f(wide);
+    if (w->empty) return 0;
+    float f = lv - floorf(lv);
+    for (int turn = 0; turn < 2; turn++) {       /* the clearest first, in case there are more than fit */
+        int q = turn ^ (f > .5f), L = (int)floorf(lv) + q; float cell = powf(2, L) * .32f, k = q ? f : 1 - f;
+        k = clamp01(k * 1.8f);
+        if (k < .04f) continue;
+        for (int j = ifl((y - reach) / cell); j <= ifl((y + reach) / cell); j++) for (int i = ifl((x - reach) / cell); i <= ifl((x + reach) / cell); i++) {
+            uint32_t h = hash3(w->seed + 900 + (uint32_t)(L + 40), i, j);
+            if ((h & 255) > 72 || n >= max) continue;
+            Spot s = { (i + .15f + .7f * h01(h * 31)) * cell, (j + .15f + .7f * h01(h * 57)) * cell, k, (int)((h >> 9) % LIFES), h };
+            if (fabsf(s.x) > w->w / 2 || fabsf(s.y) > w->h / 2) continue;
+            o[n++] = s;
+        }
+    }
+    return n;
+}
+
 /* ---------- the ground, square by square ---------- */
 
 #define POOL 1500

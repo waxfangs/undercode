@@ -25,6 +25,8 @@ struct Engine {
     Voice v[1 + CLOUDS]; Grain g[GRAINS];
     int pitch, size, fresh; float hz, narrow;
     float d[4][ROOM], damp[4], dc[2], dcx[2]; int at;
+    float bx, by, bcx, bcy;                      /* the patch, if there is one */
+    float air, air_to, deep, rush, wa, wb, wt, sv[4]; double h1, h2, h3; uint32_t ns;
     Spark spark[NSPARK]; volatile unsigned sw, sr;
 };
 
@@ -42,6 +44,8 @@ Engine *voice_new(void)
 void voice_free(Engine *e) { free(e); }
 void voice_seed(Engine *e, uint32_t s) { for (int i = 0; i <= CLOUDS; i++) rnd_seed(&e->v[i].r, s, (uint32_t)i); }
 void voice_shape(Engine *e, int pitch, int size) { e->pitch = pitch; e->size = size; }
+void voice_box(Engine *e, float cx, float cy, float wx, float wy) { e->bcx = cx; e->bcy = cy; e->bx = wx; e->by = wy; }
+void voice_air(Engine *e, float loud, float deep, float rush) { e->air_to = loud; e->deep = deep; e->rush = rush; }
 void voice_narrow(Engine *e, float k) { e->narrow = k; }
 void voice_world(Engine *e, const World *w, const float *mother)
 {
@@ -68,6 +72,7 @@ static float wide_at(float z) { return 132 * powf(2, -6.1f * z); }
 static void listen(Engine *e, Voice *v)
 {
     float *t = v->tab[!v->which], wide = wide_at(v->now.z) * .82f * e->narrow, c = cosf(v->now.a), s = sinf(v->now.a), mean = 0, sq = 0, raw[TAB];
+    if (e->bx > 0) wide = e->bx * .7f;
     if (wide > e->w->w * 1.02f) wide = e->w->w * 1.02f;
     for (int i = 0; i < TAB; i++) {
         float d = ((i + .5f) / TAB - .5f) * wide;
@@ -92,6 +97,7 @@ static void sow(Engine *e, Voice *v, int who, int late)
     Rnd *r = &v->r;
     float z = v->now.z, wide = wide_at(z), c = cosf(v->now.a), s = sinf(v->now.a), deep = ease(.2f, 1, z);
     float across = (rf(r) + rf(r) - 1) * .5f * wide * e->narrow, away = ((rf(r) + rf(r)) * .55f - .25f) * wide * e->narrow;
+    if (e->bx > 0) { across = (rf(r) + rf(r) - 1) * .22f * e->bx; away = (rf(r) + rf(r) - 1) * .5f * e->by; }
     float x = v->now.x + c * across + s * away, y = v->now.y + s * across - c * away;
     float h = world_height(e->w, x, y, wide * .004f), look = h - world_height(e->w, x + wide * .02f, y, wide * .004f);
     /* how high the ground is there decides the note: canyon floors hum, tower tops ring */
@@ -112,6 +118,12 @@ static void sow(Engine *e, Voice *v, int who, int late)
     g->inc = h < -.9f && rf(r) < .3f ? -rate : rate;                     /* down in the holes some go backwards */
     g->len = g->n;
     float pan = .5f + across / wide * .9f, near = 1 - .5f * fabsf(across) / (wide * .5f);
+    if (e->bx > 0) {
+        /* bare ground says little; edges, towers and cracks say a lot */
+        float t = wide * .012f, m = fabsf(h - world_height(e->w, x - t, y, t * .2f)) + fabsf(h - world_height(e->w, x, y + t, t * .2f)) + fabsf(look);
+        near = .34f + .95f * (m > .35f ? 1 : m / .35f);
+        pan = .5f + ((x - e->bcx) * c + (y - e->bcy) * s) / e->bx * .8f;
+    }
     pan = pan < .04f ? .04f : pan > .96f ? .96f : pan;
     g->k = 1.75f * near * v->loud / sqrtf(1 + dur * 22) * (rate > 2.2f ? .62f : 1) * (1 + .55f * deep);
     g->l = cosf(pan * (float)M_PI / 2) * g->k; g->r = sinf(pan * (float)M_PI / 2) * g->k;
@@ -190,9 +202,31 @@ static void block(Engine *e, float *o, int n)
             if (--g->n <= 0) { g->on = 0; break; }
         }
     }
+    /* cold air: wind far off, and a hum so low and thin you're not sure of it */
+    if (e->air > 1e-4f || e->air_to > 0) {
+        e->wt += n / (float)RATE;
+        float t = e->wt, f1 = 250 + 210 * sinf(t * .11f) * sinf(t * .067f + 1) + 420 * e->rush, f2 = 310 + 230 * sinf(t * .083f + 2) * sinf(t * .059f) + 380 * e->rush;
+        float g1 = 2 * sinf((float)M_PI * f1 / RATE), g2 = 2 * sinf((float)M_PI * f2 / RATE), gust = .5f + .35f * sinf(t * .19f) * sinf(t * .13f + .5f) + .8f * e->rush, hum = .55f + .45f * sinf(t * .071f), hz = e->hz > 30 ? e->hz : 55;
+        float swell = .5f + .5f * sinf(t * .047f + 1.2f);
+        if (!e->ns) e->ns = 1;
+        for (int i = 0; i < n; i++) {
+            e->air += (e->air_to - e->air) * (e->air_to > e->air ? .000014f : .00006f);
+            e->ns ^= e->ns << 13; e->ns ^= e->ns >> 17; e->ns ^= e->ns << 5;
+            float a = (int32_t)e->ns * (1 / 2147483648.f), b = (int32_t)(e->ns * 2654435761u) * (1 / 2147483648.f);
+            e->sv[0] += g1 * e->sv[1]; e->sv[1] += g1 * (a - e->sv[0] - .32f * e->sv[1]);
+            e->sv[2] += g2 * e->sv[3]; e->sv[3] += g2 * (b - e->sv[2] - .32f * e->sv[3]);
+            e->h1 += hz / RATE; e->h2 += hz * 1.5035 / RATE; e->h3 += hz * 8.02 / RATE;
+            if (e->h1 >= 1) e->h1 -= 1;
+            if (e->h2 >= 1) e->h2 -= 1;
+            if (e->h3 >= 1) e->h3 -= 1;
+            float s1 = sinf(2 * (float)M_PI * (float)e->h1), s2 = sinf(2 * (float)M_PI * (float)e->h2), s3 = sinf(2 * (float)M_PI * (float)e->h3);
+            float low = (s1 * .020f * hum + s2 * .012f * (1 - hum * .6f)) * (.6f + .6f * e->deep) + s3 * .0016f * swell * swell, w = .030f * gust * (1.1f - .5f * e->deep);
+            o[2 * i] += (e->sv[1] * w + low) * e->air; o[2 * i + 1] += (e->sv[3] * w + low) * e->air;
+        }
+    }
     /* the white room around it */
     static const int len[4] = { 3571, 4513, 5779, 7349 };
-    wet = all > .001f ? wet / all : .4f;
+    wet = all > .001f ? wet / all : .7f;
     e->fresh = 0;
     for (int i = 0; i < n; i++) {
         float l = o[2 * i], r = o[2 * i + 1], q[4], s = 0;
@@ -249,5 +283,138 @@ float *voice_mother(const World *w)
         o[i] = s / (1 + fabsf(s) * .6f);
     }
     free(hit);
+    return o;
+}
+
+/* ---------- a scan ---------- */
+
+/* one grain onto a ring as long as the loop: whatever hangs over the end comes in at the start */
+static void drop_grain(float *ring, int n, int at, int len, const float *m, double p, float r0, float r1, float gl, float gr)
+{
+    if (len < 64) len = 64;
+    p = fmod(p, MOTHER); if (p < 0) p += MOTHER; if (p >= MOTHER) p = 0;
+    for (int i = 0, j = ((at % n) + n) % n; i < len; i++) {
+        float t = (float)i / len, w = t < .3f ? t / .3f : (1 - t) / .7f;
+        w = w * w * (3 - 2 * w);
+        int a = (int)p, b = a + 1 < MOTHER ? a + 1 : 0;
+        float s = (m[a] + (m[b] - m[a]) * (float)(p - a)) * w;
+        ring[2 * j] += s * gl; ring[2 * j + 1] += s * gr;
+        p += r0 + (r1 - r0) * t;
+        while (p >= MOTHER) p -= MOTHER;
+        while (p < 0) p += MOTHER;
+        if (p >= MOTHER) p = 0;
+        if (++j == n) j = 0;
+    }
+}
+/* what lives there. All of it is cut from the code's own sound */
+static void life(const World *w, const float *m, float *ring, int n, const Spot *s, float pan, float tune, float k)
+{
+    Rnd r; rnd_seed(&r, s->seed, 5);
+    double p = rf(&r) * (MOTHER - 1);
+    float note = tune * JUST[ri(&r, 0, 5)] * (rf(&r) < .4f ? 2 : 1), gl = cosf(pan * (float)M_PI / 2) * k, gr = sinf(pan * (float)M_PI / 2) * k, sec = (float)n / RATE;
+    switch (s->kind) {
+    case LIFE_SING: case LIFE_DEEP: {            /* one moment, held */
+        int len = s->kind == LIFE_SING ? RATE * 2 / 5 : RATE, hops = (int)(sec / (s->kind == LIFE_SING ? .1f : .22f)) + 1;
+        float q = s->kind == LIFE_SING ? note : note * .25f;
+        for (int i = 0; i < hops; i++) { float g = s->kind == LIFE_SING ? .8f : 1.25f * (.65f + .35f * cosf(2 * (float)M_PI * i / hops)); drop_grain(ring, n, (int)((double)n * i / hops), len, m, p + rf(&r) * 900, q, q, gl * g, gr * g); }
+        break; }
+    case LIFE_PULSE: {                           /* the code's own ons and offs, as a beat */
+        int steps = sec < .7f ? 8 : sec < 3 ? 16 : 32, from = ri(&r, 0, w->tiny_n), len = n / steps * 9 / 10;
+        if (len > RATE / 6) len = RATE / 6;
+        for (int i = 0; i < steps; i++) if (w->tiny[(from + i) % w->tiny_n]) { int up = w->tiny[(from + i * 3 + 1) % w->tiny_n]; drop_grain(ring, n, (int)((double)n * i / steps), len, m, p, note * (up ? 3 : 2), note * (up ? 3 : 2), gl * 1.5f, gr * 1.5f); }
+        break; }
+    case LIFE_CHIRP: {
+        int c = 2 + (int)(sec * 2.6f);
+        for (int i = 0; i < c; i++) { float a = ru(&r, 1.5f, 3) * note, b = a * (rf(&r) < .6f ? ru(&r, 1.6f, 3) : ru(&r, .3f, .6f)); drop_grain(ring, n, (int)(rf(&r) * n), (int)(ru(&r, .05f, .2f) * RATE), m, p + rf(&r) * RATE * .2, a, b, gl * 1.3f, gr * 1.3f); }
+        break; }
+    case LIFE_SWARM: {
+        static const float O[4] = { 2, 3, 4, 6 };
+        int c = (int)(sec * 85) + 3;
+        for (int i = 0; i < c; i++) { float a = note * O[ri(&r, 0, 4)], swell = .4f + .6f * (.5f - .5f * cosf(2 * (float)M_PI * 2 * i / c)), q = ru(&r, .4f, 1.6f); drop_grain(ring, n, (int)((double)n * i / c), (int)(ru(&r, .008f, .028f) * RATE), m, p + rf(&r) * RATE * .6, a, a, gl * swell * q, gr * swell * (2 - q)); }
+        break; }
+    default: {                                   /* breath: backwards, in and out */
+        int c = (int)(sec / .24f) + 1;
+        for (int i = 0; i < c; i++) { float g = 1.3f * (.12f + .88f * (.5f - .5f * cosf(2 * (float)M_PI * i / c))); drop_grain(ring, n, (int)((double)n * i / c), RATE * 9 / 10, m, p + rf(&r) * RATE * .3, -note, -note * .97f, gl * g, gr * g); }
+    } }
+}
+
+/* dark or thin, crushed, echoing. It goes round until the echoes have settled, so the end still meets the start */
+static int bend(float *s, int n, const Shape *k, volatile int *drop)
+{
+    enum { WAIT = 16800 };
+    if (!k->echo && !k->light && !k->crush) return 1;
+    float *o = malloc((size_t)n * 2 * sizeof(float)), (*d)[2] = calloc(WAIT, sizeof(*d)), (*rm)[4] = calloc(ROOM, sizeof(*rm)), lp[4] = { 0 }, damp[4] = { 0 }, held[2] = { 0 };
+    static const int len[4] = { 3571, 4513, 5779, 7349 };
+    if (!o || !d || !rm) { free(o); free(d); free(rm); return 0; }
+    float hz = k->light < 0 ? 7000 * powf(2, 1.05f * (k->light + 1)) : 90 * powf(2, 1.02f * (k->light - 1)), a = 1 - expf(-2 * (float)M_PI * hz / RATE), fb = .30f + .105f * k->echo, wet = .13f * k->echo, q = powf(2, 7.5f - 1.15f * k->crush);
+    int every = 1 + k->crush * k->crush, dp = 0, at = 0, settle = k->echo ? 7 * RATE / 2 : RATE / 4;
+    for (int i = -settle; i < n; i++) {
+        int j = ((i % n) + n) % n;
+        if (!(i & 4095) && *drop) break;
+        float x[2] = { s[2 * j], s[2 * j + 1] };
+        if (k->crush) { if (j % every == 0) { held[0] = roundf(x[0] * q) / q; held[1] = roundf(x[1] * q) / q; } x[0] = held[0]; x[1] = held[1]; }
+        for (int c = 0; k->light && c < 2; c++) { lp[c] += (x[c] - lp[c]) * a; lp[c + 2] += (lp[c] - lp[c + 2]) * a; x[c] = k->light < 0 ? lp[c + 2] : x[c] - lp[c] * 1.0f; }
+        if (k->echo) {
+            float l = d[dp][0], r = d[dp][1], g[4], sum = 0;
+            d[dp][0] = x[0] * .8f + r * fb + 1e-20f; d[dp][1] = x[1] * .8f + l * fb + 1e-20f;
+            if (++dp == WAIT) dp = 0;
+            x[0] += l * wet * 1.3f; x[1] += r * wet * 1.3f;
+            for (int c = 0; c < 4; c++) { g[c] = rm[(at - len[c]) & (ROOM - 1)][c]; damp[c] += (g[c] - damp[c]) * .4f; sum += damp[c]; }
+            for (int c = 0; c < 4; c++) rm[at][c] = x[c & 1] * .7f + (damp[c] - sum * .5f) * .9f + 1e-20f;
+            at = (at + 1) & (ROOM - 1);
+            x[0] = x[0] * (1 - wet * .5f) + (g[0] + g[2]) * wet; x[1] = x[1] * (1 - wet * .5f) + (g[1] + g[3]) * wet;
+        }
+        if (i >= 0) { o[2 * i] = x[0]; o[2 * i + 1] = x[1]; }
+    }
+    memcpy(s, o, (size_t)n * 2 * sizeof(float));
+    free(o); free(d); free(rm);
+    return 1;
+}
+
+float *voice_scan(const World *w, const float *mother, const Ear *at, float fx, float fy, float wx, float wy, int pitch, int size, const Shape *shape, uint32_t roll, int n, volatile int *drop)
+{
+    int warm = RATE / 2, all = warm + LEAD + n;
+    Engine *e = voice_new();
+    float *o = malloc((size_t)all * 2 * sizeof(float)), *ring = calloc((size_t)n * 2, sizeof(float));
+    if (!e || !o || !ring) { voice_free(e); free(o); free(ring); return NULL; }
+    float wide = wide_at(at->z), c = cosf(at->a), s = sinf(at->a), part = wx / wide;
+    /* a smaller patch is looked at more closely */
+    float z = at->z + log2f(1 / (part < .03f ? .03f : part)) * .045f;
+    if (z > 1) z = 1;
+    voice_world(e, w, mother); voice_shape(e, pitch, size); voice_box(e, fx, fy, wx, wy);
+    voice_seed(e, w->seed ^ (uint32_t)(int32_t)(fx * 977) ^ (uint32_t)(int32_t)(fy * 1361) ^ roll * 7919u);
+    e->hz = voice_hz(w, pitch);
+    for (int i = 0; i < all && !*drop; i += 480) {
+        float d = (float)(i - warm - LEAD) / n;
+        d = (d < 0 ? 0 : d > 1 ? 1 : d) - .5f;
+        d *= .64f;                               /* the head runs over the patch, its hearing reaches the edges */
+        Ear a = { fx + c * d * wx, fy + s * d * wx, z, at->a };
+        voice_ear(e, 0, &a, 1);
+        if (!i) voice_jump(e, 0);
+        voice_run(e, o + 2 * i, all - i < 480 ? all - i : 480);
+    }
+    voice_free(e);
+    memmove(o, o + 2 * warm, (size_t)(LEAD + n) * 2 * sizeof(float));
+    Spot sp[64]; int k = *drop ? 0 : world_life(w, fx, fy, wide, (wx + wy) * .75f, sp, 64), lives = 0;
+    for (int i = 0; i < k && lives < 5 && !*drop; i++) {
+        float dx = sp[i].x - fx, dy = sp[i].y - fy, u = (dx * c + dy * s) / wx, v = (dx * s - dy * c) / wy;
+        if (fabsf(u) > .5f || fabsf(v) > .5f) continue;
+        Spot q = sp[i]; q.seed += roll * 104729u;
+        life(w, mother, ring, n, &q, .5f + u * .8f, ratio(pitch), .85f * (.35f + .65f * q.k));
+        lives++;
+    }
+    if (*drop) { free(o); free(ring); return NULL; }
+    for (int i = -LEAD; i < n; i++) for (int ch = 0; ch < 2; ch++) { float *x = &o[2 * (i + LEAD) + ch]; *x = *x * (lives ? .55f : 1) + ring[2 * (((i % n) + n) % n) + ch]; }
+    /* the end melts into what came before the start: from here on it's a circle */
+    int x = n / 4 < RATE / 20 ? n / 4 : RATE / 20;
+    for (int i = 0; i < x; i++) { float t = (float)i / x, g = sqrtf(1 - t), h = sqrtf(t); for (int ch = 0; ch < 2; ch++) { float *q = &o[2 * (LEAD + n - x + i) + ch]; *q = *q * g + o[2 * (LEAD - x + i) + ch] * h; } }
+    if (!bend(o + 2 * LEAD, n, shape, drop) || *drop) { free(o); free(ring); return NULL; }
+    for (int i = 0; i < LEAD; i++) { int j = n - 1 - i % n; o[2 * (LEAD - 1 - i)] = o[2 * (LEAD + j)]; o[2 * (LEAD - 1 - i) + 1] = o[2 * (LEAD + j) + 1]; }
+    double sq = 0;
+    for (int i = 0; i < (LEAD + n) * 2; i++) sq += o[i] * o[i];
+    float rms = sqrtf((float)(sq / ((LEAD + n) * 2))) + 1e-6f, g = .115f / rms;
+    g = g > 2.6f ? 2.6f : g < .4f ? .4f : g;     /* bare places stay quieter than living ones */
+    for (int i = 0; i < (LEAD + n) * 2; i++) o[i] *= g;
+    free(ring);
     return o;
 }

@@ -1,84 +1,76 @@
 2 shot 01-waiting
 3 scan 5000159407236
-3.4 shot 02-opening
-5.5 shot 03-fed
+5.5 shot 02-fed
 6 stick 0.3 0.1 0 1
-7.3 shot 04-falling
-8 shot 05-canyons
-9 stick 0 0.4 0.25 0.7
-10 shot 06-deeper
-10.5 a
-11 stick 0.5 0.2 0 0
-12 shot 07-cloud
-12.5 up
-12.7 right
-13 shot 08-note
-13.5 y
-14 stick 0 0.3 0 0.9
-15.5 stick 0 0 0 0
-16 shot 09-deep
-16.5 x
-18.5 shot 10-carve
-18.6 stick 0.5 0 -0.4 0
-19.2 stick 0 0 0 0
-19.6 shot 11-trimmed
-20 x
-20.4 shot 12-kept
-21 a
-21.5 stick -0.6 0 0 0
-22 stick 0 0 0 0
-22.3 down
-24 x
-24.5 b
-25 stick 0 0 0 -1
-26 stick 0 0 0 0
-26.3 select
-27 shot 13-shelf
-27.2 a
-28 shot 14-shelf-plays
-29 right
-29.4 a
-30.2 shot 15-shelf-2
-30.8 y
-32 shot 16-back-there
-33 b
-40 shot 17-surface
-41 b
-43 scan https://www.example.com/hello?from=the+moss
-45 shot 18-squares
-45.5 stick 0 0 0.2 1
-47.5 shot 19-city
-48 a
-49 stick 0 0 0 0
-49.2 select
-49.6 b
-50 shot 20-city-still
-51 b
-58 left
-60 shot 21-other
-60.5 y
-62 shot 22-body
-63 start
-63.5 shot 23-menu
-63.7 down
-63.8 down
-63.9 down
-64 a
-64.4 shot 24-help
-65 b
-65.2 b
-66 dongle
-66.5 stick 0 0 0 0.6
-68 undongle
-70 stick 0 0 0 0
-72 b
-78 b
-79 b
-81 shot 25-waiting
-82 select
-82.5 x
-83 x
-83.6 shot 26-thrown
+8 shot 03-falling
+9 stick 0.2 0.4 0.3 0.7
+10.5 shot 04-flying
+11.5 stick 0 0 0 0
+13 shot 05-floating
+13.5 a
+13.7 shot 06-looking
+15 shot 07-found
+15.5 a
+15.8 shot 08-collecting
+17 stick 0.7 0.4 0 0
+17.6 stick 0 0 0.5 -0.5
+18 stick 0 0 0 0
+18.1 shot 09-moved
+19.5 right
+19.7 down
+19.8 down
+19.9 down
+20 right
+20.1 right
+20.2 right
+20.6 shot 10-knobs
+22 y
+23.6 a
+23.8 x
+25.1 a
+25.2 b
+25.3 stick 0.4 0.5 0 0.9
+28 stick 0 0 0 0
+29 a
+31 shot 11-deep-scan
+31.2 a
+32 b
+33 select
+34 shot 12-aboard
+34.3 a
+35 shot 13-hear
+35.5 right
+36 y
+37.5 shot 14-back-there
+38 b
+46 shot 15-surface
+46.5 scan https://www.example.com/hello?from=the+moss
+49 stick 0 0.2 0.3 1
+52 stick 0 0 0 0
+53 shot 16-city
+53.2 a
+55 shot 17-city-scan
+55.2 a
+56 stick 0 0 -1 1
+57 stick 0 0 0 0
+58.5 shot 18-tiny
+58.7 a
+59.5 b
+60 select
+61 start
+61.1 shot 19-landing
+61.4 shot 20-landing
+66 wait 1500
+68 shot 21-home
+72 shot 22-home-plays
+73 b
+74 shot 23-empty
+75 b
+76 b
 84 b
-85 menu
-86 menu
+85 start
+85.5 shot 24-menu
+85.6 right
+86 b
+87 menu
+88 menu

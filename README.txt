@@ -1,38 +1,40 @@
-UNDERCODE 0.1.1
-Scan a barcode or a QR code. Fall into it. Play what's down there.
+UNDERCODE 0.2.0
+Scan a barcode or a QR code. Fall into it. It's a cold white planet, and there are sounds on it.
 
-  Copy the Apps folder onto the Brick Pro's SD card. It appears next to the other apps.
+  Copy the Apps folder onto the Brick Pro's SD card, over the old one. What you've collected stays.
 
 IT WAITS      A slit in a white skin. Scan something and it opens. (A: the last code again.)
               With the Barcode Vault (WAND) on the same card, its codes are here too. They are only read, never changed.
 
-FAR OUT       The whole code. It's silent until you touch a stick, then it hums.
-              The line across your screen is the wave: black pushes the speaker, white pulls it.
-FALLING IN    The stripes turn into canyons. The tone frays, turns go missing, and it breaks into grains.
-              Every grain is struck out of the ground near you. High things ring high, canyon floors hum,
-              what's on the left is in your left ear. Wherever something sounds, it glows pink.
-              The same code is always the same place.
+FLYING        Left stick flies. Right stick: up falls in, down rises, sideways turns. (R1 and L1 fall and rise too.)
+              It's quiet: cold air, nothing else. START, "the air" makes it colder, fainter or silent.
+              Pink lights that breathe are signs of life: something there has a sound of its own. Six kinds.
+              There are big ones and small ones. The deeper you go, the more small ones you see.
+              The same code is always the same planet.
 
-LEFT STICK    fly
-RIGHT STICK   up: fall in. Down: rise. Sideways: turn        (R1 and L1 fall and rise too)
-A             leave a cloud singing here and fly on. Six at most. A on one takes it back
-B             rise all the way out. Again: quiet. Again: back to waiting
-X             carve
-Y             deep: keep what you just played, the last minute at most, clouds and all. It joins your slivers
-              far out: the code's other body, stripes or squares
-UP, DOWN      the note, on a just scale
-LEFT, RIGHT   far out: the other codes. Deep: shorter or longer grains
-SELECT        your slivers
-L2, R2        volume
-START         sound output, dimming, buttons, leaving. MENU twice leaves from anywhere
+A: SCAN       The ship stops and floats, and puts a light on the ground. You hear what's in the light, and only that.
+              Left stick moves the light. Right stick makes it wider or longer. Let go and it listens.
+              Edges, towers and cracks say more than bare ground.
+              D-pad: up/down pick a knob, left/right turn it
+                 note    on a just scale
+                 grains  from specks to fog
+                 time    how long it takes. A wider light takes longer too
+                 echo, light (dark to thin), crush
+              X listens again: the same place, never quite the same.     Y: a loop, or once
+              A again takes it aboard.     B flies on
 
-CARVING       X stops you where you are and plays the view from left to right, round and round.
-              Left stick: the left edge. Right stick: the right edge. D-pad left/right: move both.
-              Up/down: how long the whole view takes, 1 to 16 seconds.
-              A: a loop, or once. X: keep it. B: back to flying.
-SLIVERS       What you keep is a WAV in Apps/UNDERCODE/slivers: 48 kHz, 24 bit, stereo. Loops meet without a click
-              and have their loop points marked.
-              On the shelf: A hears one, Y flies back to where it was cut, X twice throws it away (into slivers/gone).
+SELECT        What's aboard. A hears one, Y flies back to where it was, X twice throws it overboard (into slivers/gone).
+              START brings it all home.
+
+HOME          Everything aboard becomes a folder, Apps/UNDERCODE/voyages/voyage-1, 2, 3...
+                 each finding as its own WAV: 48 kHz, 24 bit, stereo. Loops meet without a click, loop points marked
+                 voyage.wav: all of them woven into one piece, in the order you found them, over the cold air
+                 card.png: the findings side by side, to print. The code on it is real: scan it and you're back on that planet
+              Until then, what's aboard is safe in Apps/UNDERCODE/slivers, also if you leave the app. The hold takes 40.
+
+FAR OUT       left/right: the other codes.     Y: the code's other body, stripes or squares
+B             rise all the way out. Again: back to waiting
+L2, R2        volume.     START: air, sound output, dimming, buttons, leaving. MENU twice leaves from anywhere
 
 GOOD TO KNOW  A scanner only passes on the words in a code. The stripes of a product are the real ones.
               A QR code is made again from its words: it says the same, but its squares can lie differently than on paper.

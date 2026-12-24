@@ -3,7 +3,6 @@
 #ifndef PLAY_H
 #define PLAY_H
 #include "voice.h"
-#define LEAD (RATE / 10)                         /* a piece starts with this much of what came before, to melt loops with */
 enum { OUT_AUTO, OUT_SPEAKER, OUT_PHONES, OUT_DONGLE, OUT_COUNT };
 void play_open(Engine *e);
 void play_close(void);
@@ -23,8 +22,6 @@ int  play_volume(int by);                        /* 0..20 */
 void play_set_volume(int v);
 const char *play_where(void);
 int  play_on_dongle(void);
-float *play_taken(int *n);                      /* what was just played, a minute at most, LEAD empty frames in front. Free it. NULL: too little */
-void play_forget(void);
 /* one frame of a piece between a and b, the seam melted. Also what a WAV gets */
 void piece_at(const float *s, int a, int b, int once, int p, float *l, float *r);
 #endif

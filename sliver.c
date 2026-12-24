@@ -14,7 +14,7 @@
 static Sliver *all; static int count, room;
 
 static void le(unsigned char *p, uint32_t v, int n) { while (n--) { *p++ = (unsigned char)v; v >>= 8; } }
-static int wav(const char *path, const float *s, int a, int b, int once)      /* 48 kHz, 24 bit, stereo, with its loop marked */
+int wav_write(const char *path, const float *s, int a, int b, int once)      /* 48 kHz, 24 bit, stereo, with its loop marked */
 {
     int n = b - a, ok;
     unsigned char h[44 + 68], *d = malloc((size_t)n * 6);
@@ -25,11 +25,11 @@ static int wav(const char *path, const float *s, int a, int b, int once)      /*
     float g = .8f / peak;
     if (g > 12) g = 12;                          /* near silence stays quiet */
     for (int i = 0; i < n; i++) { piece_at(s, a, b, once, i, &l, &r); le(d + 6 * i, (uint32_t)(int32_t)lrintf(l * g * 8388607), 3); le(d + 6 * i + 3, (uint32_t)(int32_t)lrintf(r * g * 8388607), 3); }
-    size_t hs = once ? 44 : sizeof(h);
+    size_t hs = once == 1 ? 44 : sizeof(h);
     memset(h, 0, sizeof(h));
     memcpy(h, "RIFF", 4); le(h + 4, (uint32_t)n * 6 + (uint32_t)hs - 8, 4); memcpy(h + 8, "WAVEfmt ", 8); le(h + 16, 16, 4);
     le(h + 20, 1, 2); le(h + 22, 2, 2); le(h + 24, RATE, 4); le(h + 28, RATE * 6, 4); le(h + 32, 6, 2); le(h + 34, 24, 2);
-    if (!once) { memcpy(h + 36, "smpl", 4); le(h + 40, 60, 4); le(h + 52, 1000000000u / RATE, 4); le(h + 56, 60, 4); le(h + 72, 1, 4); le(h + 92, (uint32_t)n - 1, 4); }
+    if (once != 1) { memcpy(h + 36, "smpl", 4); le(h + 40, 60, 4); le(h + 52, 1000000000u / RATE, 4); le(h + 56, 60, 4); le(h + 72, 1, 4); le(h + 92, (uint32_t)n - 1, 4); }
     memcpy(h + hs - 8, "data", 4); le(h + hs - 4, (uint32_t)n * 6, 4);
     snprintf(tmp, sizeof(tmp), "%s.part", path);
     errno = 0;
@@ -91,7 +91,7 @@ void sliver_open(void)
 int sliver_count(void) { return count; }
 Sliver *sliver_get(int i) { return i >= 0 && i < count ? &all[count - 1 - i] : NULL; }
 
-int sliver_keep(Sliver *s, const char *title, const float *piece, int a, int b, const uint32_t *screen, int x0, int x1)
+int sliver_keep(Sliver *s, const char *title, const float *piece, int a, int b, const uint32_t *screen, int x0, int x1, int y0, int y1)
 {
     char t[40], p[140]; int n = 0, gap = 0;
     const char *q = strstr(title, "://") ? strstr(title, "://") + 3 : title;
@@ -101,17 +101,23 @@ int sliver_keep(Sliver *s, const char *title, const float *piece, int a, int b, 
     mkdir("slivers/looks", 0755);
     for (int i = 1; ; i++) { snprintf(s->name, sizeof(s->name), "%s-%s-%d", n ? t : "code", s->frames < 0 ? "live" : s->once ? "once" : "loop", i); snprintf(p, sizeof(p), "slivers/%s.wav", s->name); if (access(p, F_OK)) break; }
     s->frames = b - a;
-    if (!wav(p, piece, a, b, s->once)) return 0;
-    /* its picture: the strip of screen it came from */
-    int w = (x1 - x0) * SLIVER_H_PX / SH, h = SLIVER_H_PX;
-    w = w < 14 ? 14 : w > 230 ? 230 : w;
+    if (!wav_write(p, piece, a, b, s->once ? 1 : 2)) return 0;
+    /* its picture: the ground it came from, always as tall */
+    x0 = x0 < 0 ? 0 : x0; y0 = y0 < 0 ? 0 : y0; x1 = x1 > SW ? SW : x1; y1 = y1 > SH ? SH : y1;
+    if (x1 - x0 < 8) { x0 = x0 > SW - 8 ? SW - 8 : x0; x1 = x0 + 8; }
+    if (y1 - y0 < 8) { y0 = y0 > SH - 8 ? SH - 8 : y0; y1 = y0 + 8; }
+    int h = SLIVER_H_PX, w = (x1 - x0) * h / (y1 - y0);
+    w = w < 26 ? 26 : w > 230 ? 230 : w;
     if ((s->look = malloc((size_t)(w * h)))) {
         s->lw = w;
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
-            int X0 = x0 + (x1 - x0) * x / w, X1 = x0 + (x1 - x0) * (x + 1) / w, Y0 = SH * y / h, Y1 = SH * (y + 1) / h, sum = 0, m = 0;
-            if (X1 <= X0) X1 = X0 + 1;
-            for (int j = Y0; j < Y1; j++) for (int i = X0; i < X1 && i < SW; i++) { sum += screen[j * SW + i] >> 8 & 255; m++; }
-            s->look[y * w + x] = (uint8_t)(m ? sum / m : 255);
+            /* between the dots, as it's usually made bigger */
+            float X = x0 + (x + .5f) * (x1 - x0) / w - .5f, Y = y0 + (y + .5f) * (y1 - y0) / h - .5f;
+            int i = (int)X, j = (int)Y; float u = X - i, v = Y - j;
+            i = i < 0 ? 0 : i > SW - 2 ? SW - 2 : i; j = j < 0 ? 0 : j > SH - 2 ? SH - 2 : j;
+#define G(a, b) (float)(screen[(b) * SW + (a)] >> 8 & 255)
+            float g = (G(i, j) * (1 - u) + G(i + 1, j) * u) * (1 - v) + (G(i, j + 1) * (1 - u) + G(i + 1, j + 1) * u) * v;
+            s->look[y * w + x] = (uint8_t)(g < 0 ? 0 : g > 255 ? 255 : g);
         }
         snprintf(p, sizeof(p), "slivers/looks/%s.look", s->name);
         FILE *f = fopen(p, "wb");
@@ -178,4 +184,13 @@ float *sliver_sound(const Sliver *s, int *n)
     for (int i = 0; i < *n * 2; i++) { int32_t v = (int32_t)((uint32_t)d[3 * i] << 8 | (uint32_t)d[3 * i + 1] << 16 | (uint32_t)d[3 * i + 2] << 24) >> 8; o[2 * LEAD + i] = v / 8388608.f * .45f; }
     free(d);
     return o;
+}
+void sliver_landed(int n)
+{
+    char p[140];
+    if (n > count) n = count;
+    for (int i = 0; i < n; i++) { snprintf(p, sizeof(p), "slivers/looks/%s.look", all[i].name); unlink(p); free(all[i].code); free(all[i].look); }
+    memmove(all, all + n, (size_t)(count - n) * sizeof(*all));
+    count -= n;
+    write_all();
 }

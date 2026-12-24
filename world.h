@@ -22,6 +22,11 @@ void  world_free(World *w);
 int   world_ink(const World *w, float x, float y);        /* 1 black, 0 white, also outside */
 float world_height(const World *w, float x, float y, float fine);     /* fine: the smallest thing that matters here */
 
+/* signs of life: spots that hold a sound of their own. There are big ones and small ones; which show depends on how close you are */
+enum { LIFE_SING, LIFE_PULSE, LIFE_CHIRP, LIFE_DEEP, LIFE_SWARM, LIFE_BREATH, LIFES };
+typedef struct { float x, y, k; int kind; uint32_t seed; } Spot;     /* k: how well it shows, 0..1 */
+int   world_life(const World *w, float x, float y, float wide, float reach, Spot *s, int max);     /* wide: how much fits across the screen; reach: how far around x, y */
+
 /* ---- the ground as the eye sees it, made in squares of 64 x 64 when it's needed */
 #define LEVELS 9
 #define GRAIN0 .125f                     /* a dot at level 0; each level is twice as fine */
