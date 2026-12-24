@@ -27,3 +27,5 @@ Pieces carved out as clean samples. No clutter. Straight to the Brick, no comput
 0.1.1 was tried on the real Brick and works. What the owner said about it: too noisy while moving, couldn't tell which sound belonged to the place.
 0.2.0: flying is silent but for cold air. A stops the ship and scans one patch; only that patch sounds. Clouds, the edge carving and the live tape are gone.
 What they want: quiet, echoey and cold while flying; plenty of places to find on every code; focus on a spot, make the sound, bend it to taste, then take it aboard; bring everything home in a creative but simple way.
+0.2.0 on the real Brick: loved, but seeing the ship was disorienting and it was a wash of white.
+0.3.0: first person, a window and a console; the ground is ink and paper under a black sky; the beam comes from under us; the light settles on life when let go, lies on the real height of the ground (`patch_rest`); time and loop are knobs, so scanning needs only the sticks, A, X, B. `print_at` in world.c is colour only: heights must stay as they are.

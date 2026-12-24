@@ -9,17 +9,19 @@ uint32_t BONE = 0xfff4f1ec, INK_ = 0xff77706f, FAINT = 0xffaea7a4, BLUSH = 0xffe
 #define FOGS 32
 static uint32_t lut[FOGS][256];
 static volatile int missing;
+static uint32_t sky[SH];
+static int16_t rim_y[SW];                         /* where the land ends */
 
 void fly_start(void)
 {
-    static const struct { int at; float r, g, b; } P[] = { { 0, 104, 94, 100 }, { 70, 140, 130, 136 }, { 140, 186, 178, 181 }, { 200, 224, 219, 217 }, { 232, 244, 241, 236 }, { 255, 255, 254, 252 } };
+    static const struct { int at; float r, g, b; } P[] = { { 0, 12, 11, 14 }, { 60, 44, 41, 47 }, { 130, 112, 107, 113 }, { 196, 204, 199, 199 }, { 234, 244, 241, 236 }, { 255, 255, 254, 252 } };
     for (int i = 0; i < 256; i++) {
         int k = 0;
         while (k < 4 && i > P[k + 1].at) k++;
         float t = (float)(i - P[k].at) / (P[k + 1].at - P[k].at), r = P[k].r + (P[k + 1].r - P[k].r) * t, g = P[k].g + (P[k + 1].g - P[k].g) * t, b = P[k].b + (P[k + 1].b - P[k].b) * t;
         for (int f = 0; f < FOGS; f++) {
             float q = (float)f / (FOGS - 1);
-            lut[f][i] = RGB((uint32_t)(r + (0xf4 - r) * q) << 16 | (uint32_t)(g + (0xf1 - g) * q) << 8 | (uint32_t)(b + (0xec - b) * q));
+            lut[f][i] = RGB((uint32_t)(r + (0x4a - r) * q) << 16 | (uint32_t)(g + (0x46 - g) * q) << 8 | (uint32_t)(b + (0x50 - b) * q));
         }
     }
 }
@@ -34,9 +36,9 @@ static Lens lens(float z)
     Lens l;
     float t = ease(.05f, .55f, z);
     l.wide = fly_wide(z); l.scale = SW / l.wide;
-    l.A = 1 - .22f * t; l.q = .98f * t;
+    l.A = 1 - .44f * t; l.q = 1.5f * t;
     l.rise = l.scale * ease(.02f, .35f, z) * .95f / (1 + 1.7f * l.scale / 560);
-    l.ya = 350 + 150 * t;
+    l.ya = 350 + 122 * t;
     return l;
 }
 /* d: how far away, in screen widths (minus is towards us) */
@@ -78,7 +80,7 @@ static void strip(int n, void *arg)
                     miss++;
                 }
             }
-            float h = 0; int shade = 232, wall = 176;
+            float h = 0; int shade = 234, wall = 176;
             if (D) { const Dot *p = &D[((iv >> shift) & 63) * BS + ((iu >> shift) & 63)]; h = p->h; shade = p->shade; wall = p->wall; }
             float over = h - cam, yf = R->y - (over > 0 ? over * R->bow : over) * rise;
             int y = (int)yf, t = top[x];
@@ -91,15 +93,15 @@ static void strip(int n, void *arg)
             if (k <= 3) { while (k--) { p[0] = c; if (step == 2) p[1] = c; p += SW; } }
             else {
                 /* a wall: a bright rim, then darker towards its foot */
-                int rim = shade + 16 > 255 ? 255 : shade + 16;
+                int rim = shade + 14 + (shade < 150 ? 14 : 0); if (rim > 255) rim = 255;
                 p[0] = pal[rim]; if (step == 2) p[1] = pal[rim];
                 p += SW;
-                int fall = 0, each = (46 << 8) / (k + 24);
+                int fall = 0, each = (92 << 8) / (k + 24);
                 while (--k) { int w = wall + (shade - wall) / 4 - (fall >> 8); c = pal[w < 0 ? 0 : w]; p[0] = c; if (step == 2) p[1] = c; p += SW; fall += each; }
             }
         }
     }
-    for (int x = 0; x < x1 - x0; x += step) { uint32_t *p = px + x0 + x; for (int y = 0; y < top[x]; y++) { p[0] = BONE; if (step == 2) p[1] = BONE; p += SW; } }
+    for (int x = 0; x < x1 - x0; x += step) { uint32_t *p = px + x0 + x; rim_y[x0 + x] = top[x]; if (step == 2) rim_y[x0 + x + 1] = top[x]; for (int y = 0; y < top[x]; y++) { p[0] = sky[y]; if (step == 2) p[1] = sky[y]; p += SW; } }
     if (miss) __sync_fetch_and_add(&missing, miss);
 }
 
@@ -127,7 +129,17 @@ void fly_draw(const Eye *e, int coarse)
         f = f < 0 ? 0 : f > 1 ? 1 : f;
         R->fog = (int)(f * (2 - f) * (FOGS - 1) * ease(.06f, .3f, e->z));
     }
+    /* a black sky, that only comes once you're under it */
+    float night = ease(.06f, .34f, e->z), hz = L.q > .01f ? L.ya - L.A * SW / L.q : -400;
+    for (int y = 0; y < SH; y++) { float k = (hz - y) / 150; k = k < 0 ? 0 : k > 1 ? 1 : k; sky[y] = mix(BONE, mix(0xff4a4650, 0xff0d0c10, (int)(256 * k * (2 - k))), (int)(256 * night)); }
     par(STRIPS, strip, NULL);
+    for (int i = 0; i < 90 && night > .2f; i++) {
+        uint32_t h = (uint32_t)i * 2654435761u; h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15;
+        float a = (h & 4095) / 4096.f * 6.2831853f - e->a; a -= 6.2831853f * floorf(a / 6.2831853f);
+        int x = (int)(a * 720), y = (int)((h >> 12 & 1023) * .16f);
+        if (x < 1 || x >= SW - 1 || y >= rim_y[x] - 3) continue;
+        g_dot(x, y, 0xffffffff, night * (.25f + .6f * (h >> 22 & 255) / 255.f)); if ((h >> 24) > 200) g_dot(x + 1, y, 0xffffffff, .35f * night);
+    }
 }
 
 int fly_where(const Eye *e, float x, float y, float h, float *sx, float *sy, float *size)
@@ -159,7 +171,7 @@ static void glow_rows(int n, void *arg)
             float q = d - (x - G->cx) * (x - G->cx) * i2;
             uint32_t c = p[x];
             int dark = 255 - (int)(c >> 8 & 255);        /* shadows let more of it through */
-            int a = (int)(q * q * G->k * (70 + dark * 1.9f));
+            int a = (int)(q * q * G->k * (96 + dark * .55f));
             a = a > 230 ? 230 : a;
             uint32_t rb = ((c & 0xff00ff) * (uint32_t)(256 - a) + 0xff0088u * (uint32_t)a) >> 8 & 0xff00ff, g = ((c & 0xff00) * (uint32_t)(256 - a) + 0x8e00u * (uint32_t)a) >> 8 & 0xff00;
             p[x] = 0xff000000u | rb | g;

@@ -1,4 +1,4 @@
-UNDERCODE 0.2.0
+UNDERCODE 0.3.0
 Scan a barcode or a QR code. Fall into it. It's a cold white planet, and there are sounds on it.
 
   Copy the Apps folder onto the Brick Pro's SD card, over the old one. What you've collected stays.
@@ -6,22 +6,20 @@ Scan a barcode or a QR code. Fall into it. It's a cold white planet, and there a
 IT WAITS      A slit in a white skin. Scan something and it opens. (A: the last code again.)
               With the Barcode Vault (WAND) on the same card, its codes are here too. They are only read, never changed.
 
-FLYING        Left stick flies. Right stick: up falls in, down rises, sideways turns. (R1 and L1 fall and rise too.)
-              It's quiet: cold air, nothing else. START, "the air" makes it colder, fainter or silent.
+FLYING        You're in the ship, looking out. Left stick flies. Right stick: up falls in, down rises, sideways turns.
+              (R1 and L1 fall and rise too.) It's quiet: cold air, nothing else. START, "the air" makes it colder, fainter or silent.
+              Black is the code's ink: canyons. White is its paper. The small black print on the white is the code again, tiny.
               Pink lights that breathe are signs of life: something there has a sound of its own. Six kinds.
               There are big ones and small ones. The deeper you go, the more small ones you see.
               The same code is always the same planet.
 
-A: SCAN       The ship stops and floats, and puts a light on the ground. You hear what's in the light, and only that.
-              Left stick moves the light. Right stick makes it wider or longer. Let go and it listens.
+A: SCAN       The ship stops and shines a light on the ground. You hear what's in the light, and only that.
+              LEFT STICK moves the light. Let go near a sign of life and it settles on it.
+              RIGHT STICK sizes it: sideways wider, up longer.
+              A takes it aboard.   X surprises you: the same place, heard another way.   B leaves.
+              Want to shape it? D-pad up/down picks a knob, left/right turns it:
+                 note (on a just scale), grains (specks to fog), time (0.25 to 16 s), echo, light (dark to thin), crush, play (loop or once)
               Edges, towers and cracks say more than bare ground.
-              D-pad: up/down pick a knob, left/right turn it
-                 note    on a just scale
-                 grains  from specks to fog
-                 time    how long it takes. A wider light takes longer too
-                 echo, light (dark to thin), crush
-              X listens again: the same place, never quite the same.     Y: a loop, or once
-              A again takes it aboard.     B flies on
 
 SELECT        What's aboard. A hears one, Y flies back to where it was, X twice throws it overboard (into slivers/gone).
               START brings it all home.

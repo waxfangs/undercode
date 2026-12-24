@@ -241,6 +241,28 @@ Block *ground_get(int L, int bu, int bv)         /* from any thread while drawin
     return NULL;
 }
 
+/* small print on the paper: scraps of the code itself, black, and in the scraps smaller ones. Only colour: the ground stays as it is */
+static float print_at(const World *w, float x, float y, float g)
+{
+    float dark = 0;
+    if (fabsf(x) > w->w / 2 || fabsf(y) > w->h / 2) return 0;
+    static const struct { float cell, fine, bars; } P[3] = { { 5.2f, .07f, 6.5f }, { .92f, .022f, 38 }, { .17f, .005f, 210 } };
+    for (int k = 0; k < 3 && g < P[k].fine; k++) {
+        float cs = P[k].cell;
+        int i = ifl(x / cs), j = ifl(y / cs);
+        uint32_t q = hash3(w->seed + 700 + (uint32_t)k, i, j);
+        if ((q & 255) > 84) continue;
+        float u = x / cs - i, v = y / cs - j, a = .06f + .3f * h01(q * 31), b = a + .22f + .4f * h01(q * 57), c = .1f + .4f * h01(q * 91), d = c + .10f + .26f * h01(q * 13);
+        if (q & 256) { float t = u; u = v; v = t; }
+        if (u < a || u > b || v < c || v > d) continue;
+        int n = ifl((q & 256 ? y : x) * P[k].bars) + (int)(q >> 9 & 1023);
+        n %= w->tiny_n; if (n < 0) n += w->tiny_n;
+        float worn = noise(w->seed + 720, x * 9 / cs, y * 9 / cs);
+        if (w->tiny[n] && worn > .27f) { float e = 176 * clamp01((worn - .27f) * 9); if (e > dark) dark = e; }
+    }
+    return dark;
+}
+
 static void build(Block *b)
 {
     float g = GRAIN0 / (1 << b->level), x0 = b->bu * BS * g, y0 = b->bv * BS * g;
@@ -248,7 +270,7 @@ static void build(Block *b)
     float h[N][N];
     const World *w = here;
     float mx = w->w / 2 + 14, my = w->h / 2 + 14;
-    if (w->empty || x0 > mx || x0 + BS * g < -mx || y0 > my || y0 + BS * g < -my) { for (int i = 0; i < BS * BS; i++) b->d[i] = (Dot){ 0, 232, 232 }; return; }
+    if (w->empty || x0 > mx || x0 + BS * g < -mx || y0 > my || y0 + BS * g < -my) { for (int i = 0; i < BS * BS; i++) b->d[i] = (Dot){ 0, 234, 234 }; return; }
     for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) h[j][i] = world_height(w, x0 + (i - P + .5f) * g, y0 + (j - P + .5f) * g, g);
     for (int j = 0; j < BS; j++) for (int i = 0; i < BS; i++) {
         const float *c = &h[j + P][i + P];
@@ -269,13 +291,15 @@ static void build(Block *b)
         }
         float low = z < 0 ? -z / 2.4f : 0;
         if (low > 1) low = 1;
-        float v = 232 - 92 * low - 30 * sh * low + 46 * s * (.4f + .6f * (1 - low * .5f)) - 30 * cav + (z > .05f ? 8 : 0);
+        /* the plain is paper, the canyons are ink. What stands up out of the ink is paper again */
+        float ink = powf(low, .6f), v = 234 - 206 * ink - 26 * sh * low + (58 - 8 * ink) * s * (.45f + .55f * (1 - ink * .4f)) - (30 - 12 * ink) * cav + (z > .05f ? 6 : 0);
+        if (z > -.12f) v -= print_at(w, x0 + (i + .5f) * g, y0 + (j + .5f) * g, g);
         v = v < 0 ? 0 : v > 255 ? 255 : v;
         Dot *d = &b->d[j * BS + i];
         float zz = z * 1024;
         d->h = (int16_t)(zz < -32000 ? -32000 : zz > 32000 ? 32000 : zz);
         d->shade = (uint8_t)v;
-        float wl = 176 - 70 * low - 18 * sh;
+        float wl = 168 - 128 * powf(low, .7f) - 14 * sh;
         d->wall = (uint8_t)(wl < 0 ? 0 : wl);
     }
 }

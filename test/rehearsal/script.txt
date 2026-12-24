@@ -13,8 +13,7 @@
 15.5 a
 15.8 shot 08-collecting
 17 stick 0.7 0.4 0 0
-17.6 stick 0 0 0.5 -0.5
-18 stick 0 0 0 0
+17.4 stick 0 0 0 0
 18.1 shot 09-moved
 19.5 right
 19.7 down
