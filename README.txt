@@ -1,4 +1,4 @@
-UNDERCODE 0.6.0
+UNDERCODE 0.6.1
 Scan a barcode or a QR code. Fall into it. It's a cold white planet, and there are sounds on it.
 
   Copy the Apps folder onto the Brick Pro's SD card, over the old one. What you've collected stays.
@@ -25,7 +25,7 @@ PLANETS       Every code has its own root note, its own scale (14 kinds, some wi
                  clear air, heavy, thin, under water, time runs backwards, mirror images, frozen, time is broken,
                  rust, magnetic, the air bends, shadows, tides, everything is answered, the light flickers,
                  space is folded, the air has a mouth, every sound climbs stairs
-              About one planet in five has two laws at once.
+              Some planets have two laws at once. Planets you knew before 0.6.0: about two in three are as they were, with one newcomer.
               Look up: the sky is the law. A black sun, a moon too close, the land hanging upside down over you.
               Far out, the line in red tells you the law and who lives there. The species:
                  singing ground  a point circles over the hills, and its path is the sound wave

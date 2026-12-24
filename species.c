@@ -47,12 +47,11 @@ void planet_of(const World *w, Planet *p)
     p->root = 41 * powf(2, rf(&r) * 1.1f);
     p->scale = ri(&r, 0, 14);
     /* four different species: one that hums, one that strikes, one that's strange, and any other. Which of them rules is up to the planet */
-    static const int HUM[7] = { S_GROUND, S_CHOIR, S_AURORA, S_BOWED, S_GROWL, S_ORGAN, S_WHALES }, HIT[5] = { S_BELLS, S_STRINGS, S_MACHINE, S_RAIN, S_MUSICBOX }, ODD[7] = { S_CREATURES, S_SIGNAL, S_STORM, S_DUST, S_INSECTS, S_LAVA, S_SPEECH };
-    p->home[0] = HUM[ri(&r, 0, 7)]; p->home[1] = HIT[ri(&r, 0, 5)]; p->home[2] = ODD[ri(&r, 0, 7)];
-    do p->home[3] = ri(&r, 0, SPECIES); while (p->home[3] == p->home[0] || p->home[3] == p->home[1] || p->home[3] == p->home[2]);
+    static const int HUM[5] = { S_GROUND, S_CHOIR, S_AURORA, S_BOWED, S_GROWL }, HIT[4] = { S_BELLS, S_STRINGS, S_MACHINE, S_RAIN }, ODD[4] = { S_CREATURES, S_SIGNAL, S_STORM, S_DUST };
+    p->home[0] = HUM[ri(&r, 0, 5)]; p->home[1] = HIT[ri(&r, 0, 4)]; p->home[2] = ODD[ri(&r, 0, 4)];
+    do p->home[3] = ri(&r, 0, S_DUST + 1); while (p->home[3] == p->home[0] || p->home[3] == p->home[1] || p->home[3] == p->home[2]);
     for (int i = 0; i < 3; i++) { int j = ri(&r, i, 4), t = p->home[i]; p->home[i] = p->home[j]; p->home[j] = t; }
-    p->law = ri(&r, 0, LAWS); p->law_a = rf(&r); p->law_b = rf(&r); p->law2 = rf(&r) < .22f ? ri(&r, 1, LAWS) : -1;
-    if (p->law2 == p->law || p->law == L_CLEAR || p->law2 == L_HEAVY || p->law2 == L_THIN || (p->law2 == L_FROZEN && p->law == L_MAGNET)) p->law2 = -1;
+    p->law = ri(&r, 0, L_SHADOW + 1); p->law_a = rf(&r); p->law_b = rf(&r); p->law2 = -1;
     p->pull = p->law == L_HEAVY ? ru(&r, .42f, .6f) : p->law == L_THIN ? ru(&r, 1.9f, 2.8f) : powf(2, ru(&r, -.7f, .9f));
     for (int i = 0; i < 3; i++) p->stuff[i] = ri(&r, 0, 10);
     p->strict = rf(&r) < .45f ? 1 : rf(&r) * .6f;
@@ -60,6 +59,18 @@ void planet_of(const World *w, Planet *p)
     p->odd = rf(&r) * rf(&r);
     { static const int ROOM_[6] = { 0, 0, 1, 1, 1, 2 }; p->room = ROOM_[ri(&r, 0, 6)]; }
     p->wind = powf(2, ru(&r, -1, 1));
+    /* What came with 0.6.0 is thrown with other dice, so the planets people had already been to stayed themselves: everywhere one newcomer moved in,
+     * as the rarest of the four, and one planet in three belongs to the newcomers. Do it like this again next time: never touch the throws above */
+    rnd_seed(&r, w->seed, 6006);
+    static const int NEW[6] = { S_ORGAN, S_WHALES, S_MUSICBOX, S_INSECTS, S_LAVA, S_SPEECH };
+    int one = ri(&r, 0, 6), other = (one + ri(&r, 1, 6)) % 6;
+    p->home[3] = NEW[one];
+    if (rf(&r) < .36f) {
+        p->home[0] = NEW[other];
+        if (rf(&r) < .8f) p->law = ri(&r, L_TIDE, LAWS);
+        if (rf(&r) < .5f) p->law2 = ri(&r, 1, LAWS);
+        if (p->law2 == p->law || p->law == L_CLEAR || p->law2 == L_HEAVY || p->law2 == L_THIN || (p->law2 == L_FROZEN && p->law == L_MAGNET)) p->law2 = -1;
+    }
 }
 float planet_note(const Planet *p, int s)
 {
