@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "about.h"
+#include "moods.h"
 #include "par.h"
 #include "qr.h"
 #include "world.h"
@@ -36,6 +37,7 @@ void world_make(World *w, const char *code, int body)
     memcpy(w->code, code, (size_t)len + 1);
     w->seed = 2166136261u;
     for (int i = 0; i < len; i++) w->seed = (w->seed ^ (uint8_t)code[i]) * 16777619u;
+    w->mood = mood_of(w->seed);
     n = stripes(code, bars, 220, &modules);
     w->can_stripe = n > 0;
     /* a product is certainly a barcode. Words might have been either: short and plain, stripes */
@@ -272,34 +274,44 @@ static void build(Block *b)
     float mx = w->w / 2 + 14, my = w->h / 2 + 14;
     if (w->empty || x0 > mx || x0 + BS * g < -mx || y0 > my || y0 + BS * g < -my) { for (int i = 0; i < BS * BS; i++) b->d[i] = (Dot){ 0, 234, 234 }; return; }
     for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) h[j][i] = world_height(w, x0 + (i - P + .5f) * g, y0 + (j - P + .5f) * g, g);
+    const Look *look = mood_look(w->mood);
+    /* colour only: two curves of the depth, looked up, and the shadow taken at every other dot (it's soft anyway) */
+    static float P6[513], P7[513]; static volatile int curves;
+    if (!curves) { for (int i = 0; i <= 512; i++) { P6[i] = powf(i / 512.f, .6f); P7[i] = powf(i / 512.f, .7f); } __sync_synchronize(); curves = 1; }
+    float shadow = 0; int had = 0;
     for (int j = 0; j < BS; j++) for (int i = 0; i < BS; i++) {
         const float *c = &h[j + P][i + P];
         float z = *c, dx = c[1] - c[-1], dy = c[N] - c[-N];
-        /* light from the upper left; steep is steep, however close you are */
-        float s = -(dx * .72f + dy * .55f) / (fabsf(dx) + fabsf(dy) + 2.2f * g);
+        /* the light comes from where the mood has it; steep is steep, however close you are */
+        float s = -(dx * look->lx + dy * look->ly) * look->relief / (fabsf(dx) + fabsf(dy) + 2.2f * g);
         /* corners are darker, rims lighter */
         float open = (c[3] + c[-3] + c[3 * N] + c[-3 * N] + c[2 * N + 2] + c[2 * N - 2] + c[-2 * N + 2] + c[-2 * N - 2]) * .125f - z;
         float cav = open / (.10f + 3 * g);
         cav = cav > 1 ? 1 : cav < -.6f ? -.6f : cav;
         /* the canyon walls throw a soft shadow */
         float sh = 0, x = x0 + (i + .5f) * g, y = y0 + (j + .5f) * g;
-        if (z < -.25f) {
+        if (!(i & 1)) had = 0;
+        if (z < -.25f && had) sh = shadow;
+        else if (z < -.25f) {
             int own;
             float e1 = edge_of(w, x - .35f, y - .2f, &own), e2 = edge_of(w, x - .8f, y - .4f, &own);
             sh = (e1 < 0 ? .6f : 0) + (e2 < 0 ? .4f : 0);
             if (e1 >= 0 && e1 < .25f) sh += (1 - e1 / .25f) * .3f;
+            shadow = sh; had = 1;
         }
         float low = z < 0 ? -z / 2.4f : 0;
         if (low > 1) low = 1;
         /* the plain is paper, the canyons are ink. What stands up out of the ink is paper again */
-        float ink = powf(low, .6f), v = 234 - 206 * ink - 26 * sh * low + (58 - 8 * ink) * s * (.45f + .55f * (1 - ink * .4f)) - (30 - 12 * ink) * cav + (z > .05f ? 6 : 0);
-        if (z > -.12f) v -= print_at(w, x0 + (i + .5f) * g, y0 + (j + .5f) * g, g);
+        float ink = P6[(int)(low * 512 + .5f)], v = 234 - 206 * ink - 26 * sh * low + (58 - 8 * ink) * s * (.45f + .55f * (1 - ink * .4f)) - (30 - 12 * ink) * cav + (z > .05f ? 6 : 0);
+        float X = x0 + (i + .5f) * g, Y = y0 + (j + .5f) * g;
+        if (z > -.12f) v -= print_at(w, X, Y, g) * .8f;
+        if (z > -.12f) v += mood_mark(w->mood, w->seed, X, Y, g);      /* only on the paper */
         v = v < 0 ? 0 : v > 255 ? 255 : v;
         Dot *d = &b->d[j * BS + i];
         float zz = z * 1024;
         d->h = (int16_t)(zz < -32000 ? -32000 : zz > 32000 ? 32000 : zz);
         d->shade = (uint8_t)v;
-        float wl = 168 - 128 * powf(low, .7f) - 14 * sh;
+        float wl = 168 - 128 * P7[(int)(low * 512 + .5f)] - 14 * sh;
         d->wall = (uint8_t)(wl < 0 ? 0 : wl);
     }
 }

@@ -10,6 +10,7 @@ enum { BODY_STRIPES, BODY_SQUARES };
 typedef struct {
     char code[CODE_MAX];
     int body, can_stripe;                /* can_stripe: it has both bodies */
+    int mood;                            /* see moods.h */
     int cols, rows;                      /* of squares; stripes are one row */
     float cell, w, h;                    /* how big a square is; the whole code */
     uint8_t *ink;                        /* 1: black */

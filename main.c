@@ -21,6 +21,7 @@
 #include "input.h"
 #include "light.h"
 #include "log.h"
+#include "moods.h"
 #include "par.h"
 #include "play.h"
 #include "scan.h"
@@ -122,7 +123,7 @@ static float vx, vy, vz, va;                     /* gliding */
 static double T, born, hint_until, said_until, vol_until;
 static char title[80], more[100], said[90];
 /* the patch the scan looks at: where from the ship and how big, in screen widths */
-static struct { float x, y, w, h; double rested, asked, shown; float tx, ty, high; int stale, busy, drawn_to, moving; uint32_t roll; } patch;
+static struct { float x, y, w, h; double rested, asked, shown; float high, heard_x, heard_y; int stale, busy, axis; uint32_t roll; } patch;
 static float *piece; static int piece_n, once;
 /* what can be turned while scanning, as in the vault: up and down pick one, left and right turn it */
 enum { K_NOTE, K_GRAIN, K_TIME, K_ECHO, K_LIGHT, K_CRUSH, K_LOOP, KNOBS };
@@ -157,9 +158,9 @@ static void enter(const char *code, int as)      /* a new place */
     memset(&eye, 0, sizeof(eye)); fetch.at = -100;
     vx = vy = vz = va = 0;
     codes_about(code, title, sizeof(title), more, sizeof(more));
-    Planet p; planet_of(&world, &p); home_is[0] = 0;        /* who lives here */
-    snprintf(home_is, sizeof(home_is), "%s%s%s     ", law_says(p.law), p.law2 > 0 ? ", " : "", p.law2 > 0 ? law_says(p.law2) : "");
-    for (int i = 0; i < 4; i++) { char b[40]; species_name(&p, p.home[i], ~0u, b, sizeof(b)); size_t l = strlen(home_is); snprintf(home_is + l, sizeof(home_is) - l, "%s%s", i ? ", " : "", b); }
+    Planet p; planet_of(&world, &p);                        /* what kind of world, and who lives here */
+    snprintf(home_is, sizeof(home_is), "%s world:     ", mood_look(p.mood)->name);
+    for (int i = 0; i < p.kin; i++) { char b[40]; species_name(&p, p.fam[i], p.inst[i], b, sizeof(b)); size_t l = strlen(home_is); snprintf(home_is + l, sizeof(home_is) - l, "%s%s", i ? ", " : "", b); }
     j.what = J_MOTHER; j.body = world.body; snprintf(j.code, sizeof(j.code), "%s", code);
     job(&j);
     play_lock(); voice_world(eng, &world, NULL); play_unlock();
@@ -175,18 +176,6 @@ static float ground_near(const Eye *e)
 static void patch_place(float *x, float *y) { float wide = fly_wide(eye.z), c = cosf(eye.a), s = sinf(eye.a); *x = eye.x + (patch.x * c + patch.y * s) * wide; *y = eye.y + (patch.x * s - patch.y * c) * wide; }
 static const float TIME[7] = { .25f, .5f, 1, 2, 4, 8, 16 };
 static float patch_s(void) { return TIME[set[SET_TIME]]; }
-/* what's alive near the middle of the light, as a place in front of us. 0: nothing */
-static int nearest_life(float x, float y, float reach, float *ox, float *oy)
-{
-    Spot s[64]; float wide = fly_wide(eye.z), c = cosf(eye.a), si = sinf(eye.a), best = reach; int found = 0;
-    int n = world_life(&world, eye.x + (x * c + y * si) * wide, eye.y + (x * si - y * c) * wide, wide, reach * wide * 1.2f, s, 64);
-    for (int i = 0; i < n; i++) {
-        float dx = (s[i].x - eye.x) / wide, dy = (s[i].y - eye.y) / wide, u = dx * c + dy * si, v = dx * si - dy * c, d = hypotf(u - x, v - y);
-        if (s[i].k < .3f || d > best || fabsf(u) > .42f || v < -.10f || v > .6f) continue;
-        best = d; *ox = u; *oy = v; found = 1;
-    }
-    return found;
-}
 /* it lies on the ground, whatever height that has there */
 static void patch_rest(float k)
 {
@@ -461,7 +450,7 @@ static void draw_shelf(int at, float slide)
 
 static const char *const HELP[][2] = {
     { "left stick", "fly" }, { "right stick", "up falls in, down rises, sideways turns" }, { "A", "scan here" }, { "B", "rise all the way out, then back to waiting" }, { "left, right", "far out: other codes" }, { "Y", "far out: stripes or squares" },
-    { "scanning", "left stick moves the light, right stick sizes it" }, { "", "A takes it aboard, X surprises you, B leaves" }, { "", "D-pad: up/down picks a knob, left/right turns it" },
+    { "scanning", "left stick moves the light, right stick sizes it" }, { "", "A takes it aboard, X next take, Y back one, B leaves" }, { "", "D-pad: up/down picks a knob, left/right turns it" },
     { "SELECT", "what's aboard, and bringing it home" }, { "L2, R2", "volume" }, { "START", "sound, air, light, leaving" } };
 enum { M_AIR, M_OUT, M_ROUTE, M_DIM, M_HELP, M_LEAVE, M_COUNT };
 static const int DIM_S[5] = { 0, 30, 60, 120, 300 };
@@ -625,7 +614,7 @@ int main(void)
                 else {
                     mode = AT_SCAN; vx = vy = vz = va = 0; rising = 0; scans++;
                     if (patch.w <= 0) { patch.w = .26f; patch.h = .30f; }
-                    patch.x = 0; patch.y = .10f; patch.moving = 0; patch.drawn_to = nearest_life(0, .12f, .30f, &patch.tx, &patch.ty); patch_rest(1); patch.roll = 0; patch.shown = T; patch.rested = T; patch.stale = 1; patch.busy = 0;
+                    patch.x = 0; patch.y = .10f; patch.axis = 0; patch_rest(1); patch.roll = 0; patch.shown = T; patch.rested = T; patch.stale = 1; patch.busy = 0;
                     air(0, eye.z, 0);
                 }
             }
@@ -637,21 +626,16 @@ int main(void)
             }
             if (hit[B_SELECT] && mode == AT_WORLD) { back_to = AT_WORLD; vx = vy = vz = va = 0; air(0, 0, 0); shelf_at = 0; mode = AT_SHELF; }
         } else if (here == AT_SCAN) {
-            /* the light: left stick moves it, right stick sizes it. Let go near something alive and it settles on it */
+            /* the light: left stick moves it, right stick sizes it. It stays exactly where you leave it */
             float x = patch.x, y = patch.y, pw = patch.w, ph = patch.h;
-            if (lx != 0 || ly != 0) { patch.x += lx * dt * .50f; patch.y -= ly * dt * .46f; patch.moving = 1; patch.drawn_to = 0; }
-            else if (patch.moving) { patch.moving = 0; patch.drawn_to = nearest_life(patch.x, patch.y, .10f, &patch.tx, &patch.ty); }
-            if (patch.drawn_to) {
-                float k = 1 - expf(-dt * 12);
-                patch.x += (patch.tx - patch.x) * k; patch.y += (patch.ty - patch.y) * k;
-                if (hypotf(patch.tx - patch.x, patch.ty - patch.y) < .002f) patch.drawn_to = 0;
-            }
-            /* mostly sideways? Then only sideways: sizing one way shouldn't change the other */
-            float gx = fabsf(rx) > fabsf(ry) * .6f ? rx : 0, gy = fabsf(ry) > fabsf(rx) * .6f ? ry : 0;
-            patch.w *= expf(gx * dt * 1.3f); patch.h *= expf(-gy * dt * 1.3f);
-            patch.w = clamp(patch.w, .04f, .7f); patch.h = clamp(patch.h, .04f, .5f);
+            patch.x += lx * dt * .34f; patch.y -= ly * dt * .32f;
+            /* one way at a time: whichever a push starts with, until the stick is let go */
+            if (rx == 0 && ry == 0) patch.axis = 0; else if (!patch.axis) patch.axis = fabsf(rx) >= fabsf(ry) ? 1 : 2;
+            if (patch.axis == 1) patch.w *= expf(rx * dt * .9f);
+            if (patch.axis == 2) patch.h *= expf(-ry * dt * .9f);
+            patch.w = clamp(patch.w, .06f, .7f); patch.h = clamp(patch.h, .06f, .5f);
             patch.x = clamp(patch.x, -.42f, .42f); patch.y = clamp(patch.y, -.10f, .6f);
-            patch_rest(patch.moving || patch.drawn_to ? 1 - expf(-dt * 9) : 1 - expf(-dt * 5));
+            patch_rest(1 - expf(-dt * 9));
             int slid = x != patch.x || y != patch.y, moved = slid || pw != patch.w || ph != patch.h;
             if (moved) { patch.rested = T; patch.stale = 1; }
             bank += (0 - bank) * (1 - expf(-dt * 4)); sway += (.25f * sinf((float)T * .7f) - sway) * (1 - expf(-dt * 4)); sill += (628 - sill) * (1 - expf(-dt * 9));
@@ -664,10 +648,13 @@ int main(void)
                 if (*k[knob] == was_k) turn = 0; else changed = T + 2;
                 if (knob == K_LOOP) { if (turn && piece) play_edges(0, piece_n, once ? 1 : 2); turn = 0; }     /* only how it's played */
             }
+            int back = hit[B_Y] && patch.roll > 0;
             if (hit[B_X]) patch.roll++;
-            if (turn || hit[B_X]) { patch.stale = 1; patch.rested = T - .1; }
+            else if (back) patch.roll--;
+            if (turn || hit[B_X] || back) { patch.stale = 1; patch.rested = T - .1; }
             /* the sound belongs to the place: move away and it's gone. Sizing and turning knobs, it stays until the new one is there */
-            if (piece && slid) quiet();
+            (void)slid;
+            if (piece && hypotf(patch.x - patch.heard_x, patch.y - patch.heard_y) > .05f) quiet();      /* a small nudge doesn't cut it off */
             if (patch.stale && T - patch.rested > .20 && !(patch.busy && T - patch.asked < .1)) ask_scan();
             if (hit[B_A]) {
                 if (!piece || patch.stale || patch.busy) say("still listening");
@@ -739,7 +726,7 @@ int main(void)
         /* ---- what was being made */
         int what, n; float *o = job_done(&what, &n);
         if (o && what == J_MOTHER) { mother = o; memcpy(&sky, &sky_next, sizeof(sky)); fly_sky(&sky); have_land = 0; }
-        else if (o && what == J_SCAN && mode == AT_SCAN) { patch.busy = 0; nlog("%s: %.1f s of sound took %.2f s", heard_name, n / (double)RATE, jtook); if (patch.stale) free(o); else { free(piece); piece = o; piece_n = n; play_piece(piece, n); play_edges(0, n, once ? 1 : 2); play_wake(); } }
+        else if (o && what == J_SCAN && mode == AT_SCAN) { patch.busy = 0; nlog("%s: %.1f s of sound took %.2f s", heard_name, n / (double)RATE, jtook); if (patch.stale) free(o); else { free(piece); piece = o; piece_n = n; patch.heard_x = patch.x; patch.heard_y = patch.y; play_piece(piece, n); play_edges(0, n, once ? 1 : 2); play_wake(); } }
         else free(o);
         play_tick(T);
         if (play_lost()) { air_on = 0; quiet(); calm = 1; if (mode == AT_SCAN) mode = AT_WORLD; say("unplugged, so it went quiet"); }     /* never suddenly out loud */
@@ -806,9 +793,9 @@ int main(void)
                     int tw = g_text_w(T_MID, heard_name); g_rect(512 - tw / 2 - 22, (int)sill - 62, tw + 44, 42, 0xff141216, .82f); text_mid((int)sill - 57, T_MID, 0xffffffff, 1, heard_name);
                 }
                 /* the three buttons that matter, as they look on the Brick */
-                static const struct { const char *key, *does; } DO[3] = { { "A", "take it" }, { "X", "surprise me" }, { "B", "leave" } };
-                int x = 512 - 260; y = SH - 42;
-                for (int i = 0; i < 3; i++) { g_disc(x, y + 12, 15, i ? 0xff3a3437 : 0xffe5655e, 1); g_text(x - g_text_w(T_SMALL, DO[i].key) / 2, y, T_SMALL, 0xffffffff, 1, DO[i].key); x += 24 + g_text(x + 24, y, T_SMALL, 0xff3a3437, 1, DO[i].does) + 62; }
+                static const struct { const char *key, *does; } DO[4] = { { "A", "take it" }, { "X", "next take" }, { "Y", "back one" }, { "B", "leave" } };
+                int x = 512 - 330; y = SH - 42;
+                for (int i = 0; i < 4; i++) { g_disc(x, y + 12, 15, i ? (i == 2 && !patch.roll ? 0xffb4aaad : 0xff3a3437) : 0xffe5655e, 1); g_text(x - g_text_w(T_SMALL, DO[i].key) / 2, y, T_SMALL, 0xffffffff, 1, DO[i].key); x += 24 + g_text(x + 24, y, T_SMALL, i == 2 && !patch.roll ? 0xffb4aaad : 0xff3a3437, 1, DO[i].does) + 50; }
                 if (scans <= 4 && T - patch.shown < 9 && T >= said_until) { const char *t = "left stick moves the light     right stick sizes it"; int tw = g_text_w(T_SMALL, t); float a = clamp((float)(9 - (T - patch.shown)), 0, 1); g_rect(512 - tw / 2 - 20, 34, tw + 40, 36, 0xff141216, .8f * a); text_mid(40, T_SMALL, 0xffffffff, a, t); }
             }
         } else if (mode == AT_SHELF) draw_shelf(shelf_at, slide);

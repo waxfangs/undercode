@@ -1,4 +1,4 @@
-UNDERCODE 0.6.1
+UNDERCODE 0.7.0
 Scan a barcode or a QR code. Fall into it. It's a cold white planet, and there are sounds on it.
 
   Copy the Apps folder onto the Brick Pro's SD card, over the old one. What you've collected stays.
@@ -13,21 +13,20 @@ FLYING        You're in the ship, looking out. Left stick flies. Right stick: up
               The same code is always the same planet.
 
 A: SCAN       The ship stops and shines a light on the ground. You hear what's in the light, and only that.
-              LEFT STICK moves the light. Let go near a sign of life and it settles on it.
-              RIGHT STICK sizes it: sideways wider, up longer.
-              A takes it aboard.   X surprises you: the same place, heard by another ear, sometimes under a law from somewhere else.   B leaves.
+              LEFT STICK moves the light. Let go and it stays exactly where you left it.
+              RIGHT STICK sizes it: sideways wider, up longer. One at a time.
+              A takes it aboard.   X is the next take: the same place, another sound from the same family.   Y goes back one.   B leaves.
               Want to shape it? D-pad up/down picks a knob, left/right turns it:
                  note (on the planet's own scale), motion (still to swarm), time (0.25 to 16 s), echo, light (dark to thin), crush, play (loop or once)
               Edges, towers and cracks say more than bare ground.
 
-PLANETS       Every code has its own root note, its own scale (14 kinds, some with no octaves at all), its own materials, air and
-              gravity, four species at home there, and a law of nature that bends everything you hear on it:
-                 clear air, heavy, thin, under water, time runs backwards, mirror images, frozen, time is broken,
-                 rust, magnetic, the air bends, shadows, tides, everything is answered, the light flickers,
-                 space is folded, the air has a mouth, every sound climbs stairs
-              Some planets have two laws at once. Planets you knew before 0.6.0: about two in three are as they were, with one newcomer.
-              Look up: the sky is the law. A black sun, a moon too close, the land hanging upside down over you.
-              Far out, the line in red tells you the law and who lives there. The species:
+PLANETS       Every code is a real planet with a mood of its own. The mood decides everything together: scale, echo, speed, roughness,
+              silence, what things are made of, the law of nature, and how it looks: ground, light, haze and sky. The twelve moods:
+                 crystal, abyss, works, hive, chapel, desert, static, garden, glacier, furnace, dream, gong
+              Three to five kinds of sound live on each planet, a family that belongs together. One of them is rare.
+              The land decides who you hear: canyons, towers, cracks and plains each lean to another member, and blend in between.
+              Two planets with the same mood are cousins: another root note, another family, other land.
+              Far out, the line in red tells you the mood and who lives there. All the kinds there are:
                  singing ground  a point circles over the hills, and its path is the sound wave
                  bells, strings, bowing   glass, iron, wood, skin, bronze, bone, ice, stone, wire or salt
                  choir           throats whose mouths follow the ground: chanting, whispering, babbling, crying, overtones
@@ -38,7 +37,8 @@ PLANETS       Every code has its own root note, its own scale (14 kinds, some wi
                  creatures, rain, machines, growls, dust
                  signals         somebody is sending, and what they send is the code
               The land is the score: steps in the ground are the notes, high ground is high, the code's blacks and whites are the beat.
-              A sign of life in the light sings first. Now and then it's a stranger from another planet.
+              A pink light under your light sings first: a special moment, often the rare one. Never a stranger.
+              Planets you knew before 0.7.0 look the same shape but may sound different. What you've saved is untouched.
 
 SELECT        What's aboard. A hears one, Y flies back to where it was, X twice throws it overboard (into slivers/gone).
               START brings it all home.

@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "moods.h"
 #include "species.h"
 #define TAU 6.2831853f
 #define COLS 96
@@ -41,35 +42,153 @@ static const Stuff STUFF[10] = {
     { "salt",   { 1, 1.71f, 2.93f, 5.03f, 8.6f, 10.1f, 14.8f, 17 }, .9f, .5f, .8f },
 };
 
+/* what each mood is made of. Planets of one mood still differ: in their family, instruments, root, scale and body */
+typedef struct {
+    int scale[3]; float root, reg; int echo, speed; float strict, odd, gap, slot, grit, hp, lp;
+    int stuff[2], law[3];
+    int pool[5], rare[2];
+    uint8_t choir, storm, strings, kit;  /* which ways of those are allowed here, a bit each */
+} Feel;
+#define WAY(a) (1 << (a))
+static const Feel FEEL[MOODS] = {
+    [M_CRYSTAL] = { { 0, 2, 8 }, 78, 1.7f, 2, -1, .35f, .05f, .20f, .46f, 0, 280, 11000, { 0, 6 }, { L_CLEAR, L_THIN, L_MIRROR },
+        { S_BELLS, S_MUSICBOX, S_AURORA, S_GROUND, S_BOWED }, { S_CHOIR, S_WHALES }, WAY(2) | WAY(5), WAY(5), WAY(5) | WAY(0), 1 },
+    [M_ABYSS]   = { { 1, 6, 10 }, 46, .62f, 3, -2, .15f, .3f, .15f, 1.3f, .15f, 24, 1100, { 4, 3 }, { L_WATER, L_SHADOW, L_TIDE },
+        { S_WHALES, S_GROWL, S_LAVA, S_ORGAN, S_CHOIR }, { S_BELLS, S_SIGNAL }, WAY(1) | WAY(5), WAY(0), WAY(4), WAY(1) },
+    [M_WORKS]   = { { 7, 11, 0 }, 55, 1, 0, 1, 1, .15f, .05f, .14f, .7f, 60, 6500, { 1, 8 }, { L_RUST, L_CLEAR, L_MAGNET },
+        { S_MACHINE, S_SIGNAL, S_STRINGS, S_MUSICBOX, S_STORM }, { S_SPEECH, S_BELLS }, WAY(4), WAY(3), WAY(3), WAY(0) | WAY(1) | WAY(4) },
+    [M_HIVE]    = { { 12, 13, 5 }, 70, 1.5f, 0, 2, .2f, .5f, 0, .09f, .25f, 420, 7000, { 2, 5 }, { L_CLEAR, L_FLICKER, L_BENT },
+        { S_INSECTS, S_CREATURES, S_RAIN, S_SPEECH, S_STRINGS }, { S_GROWL, S_DUST }, WAY(4), WAY(3), WAY(2), WAY(2) },
+    [M_CHAPEL]  = { { 0, 8, 2 }, 55, 1, 3, -1, .3f, 0, .08f, 1.7f, 0, 100, 4200, { 4, 2 }, { L_CANON, L_CLEAR, L_STAIRS },
+        { S_CHOIR, S_ORGAN, S_BOWED, S_BELLS, S_AURORA }, { S_MUSICBOX, S_STRINGS }, WAY(0) | WAY(1) | WAY(5), WAY(5), WAY(0) | WAY(1), 1 },
+    [M_DESERT]  = { { 7, 6, 12 }, 62, 1.25f, 1, -2, .1f, .2f, .65f, .9f, .2f, 210, 12000, { 8, 7 }, { L_CLEAR, L_TIDE, L_BENT },
+        { S_STORM, S_STRINGS, S_BOWED, S_SIGNAL, S_INSECTS }, { S_CHOIR, S_WHALES }, WAY(2), WAY(2) | WAY(5), WAY(4) | WAY(0), 1 },
+    [M_STATIC]  = { { 12, 13, 10 }, 58, 1.2f, 0, 1, .6f, .6f, .35f, .2f, .9f, 520, 3400, { 9, 1 }, { L_BROKEN, L_FLICKER, L_BACK },
+        { S_SIGNAL, S_SPEECH, S_DUST, S_MACHINE, S_STORM }, { S_CHOIR, S_CREATURES }, WAY(3) | WAY(4), WAY(3), WAY(3), WAY(2) | WAY(3) },
+    [M_GARDEN]  = { { 3, 4, 0 }, 72, 1.35f, 1, 1, .5f, .02f, .12f, .28f, 0, 140, 7000, { 2, 3 }, { L_CLEAR, L_MIRROR, L_CANON },
+        { S_RAIN, S_CREATURES, S_MUSICBOX, S_STRINGS, S_BELLS }, { S_SPEECH, S_ORGAN }, WAY(4), WAY(5), WAY(0) | WAY(5), 2 },
+    [M_FROZEN]  = { { 2, 8, 9 }, 66, 1.55f, 2, -2, .1f, .1f, .3f, 2.2f, 0, 620, 10000, { 6, 0 }, { L_FROZEN, L_CLEAR, L_SHADOW },
+        { S_AURORA, S_BOWED, S_GROUND, S_CHOIR, S_STORM }, { S_BELLS, S_SIGNAL }, WAY(2) | WAY(3), WAY(0) | WAY(5), WAY(5), 1 },
+    [M_FURNACE] = { { 12, 1, 5 }, 48, .72f, 1, 0, .4f, .5f, .05f, .5f, 1.6f, 30, 4800, { 1, 7 }, { L_RUST, L_FOLD, L_HEAVY },
+        { S_GROWL, S_LAVA, S_MACHINE, S_STORM, S_DUST }, { S_SIGNAL, S_CHOIR }, WAY(1), WAY(1) | WAY(3), WAY(3), WAY(0) | WAY(3) },
+    [M_DREAM]   = { { 9, 4, 2 }, 52, .9f, 2, -1, .1f, .1f, .1f, 1.1f, 0, 70, 2600, { 4, 0 }, { L_BENT, L_SHADOW, L_TIDE },
+        { S_GROUND, S_WHALES, S_ORGAN, S_MUSICBOX, S_AURORA }, { S_CHOIR, S_CREATURES }, WAY(0) | WAY(5), WAY(5), WAY(5), 1 },
+    [M_GONG]    = { { 3, 4, 9 }, 50, .8f, 2, 0, .8f, .25f, .25f, .6f, .1f, 80, 5600, { 4, 1 }, { L_MAGNET, L_CLEAR, L_MOUTH },
+        { S_BELLS, S_STRINGS, S_MACHINE, S_GROUND, S_ORGAN }, { S_CHOIR, S_RAIN }, WAY(0), WAY(5), WAY(1) | WAY(5), WAY(1) | WAY(2) },
+};
+
+/* an instrument of this kind that's played one of the ways the mood allows */
+static uint32_t instrument(const Feel *f, int kind, uint32_t seed)
+{
+    Rnd r; rnd_seed(&r, seed, 500 + (uint32_t)kind);
+    for (int i = 0; i < 96; i++) {
+        uint32_t s = rnd(&r);
+        if (kind == S_CHOIR && !(f->choir >> (s / 3 % 6) & 1)) continue;
+        if (kind == S_STORM && !(f->storm >> (s / 5 % 6) & 1)) continue;
+        if (kind == S_STRINGS && !(f->strings >> (s / 11 % 6) & 1)) continue;
+        if (kind == S_MACHINE && !(f->kit >> (s / 7 % 5) & 1)) continue;
+        return s;
+    }
+    return rnd(&r);
+}
+
 void planet_of(const World *w, Planet *p)
 {
-    Rnd r; rnd_seed(&r, w->seed, 4242);
-    p->root = 41 * powf(2, rf(&r) * 1.1f);
-    p->scale = ri(&r, 0, 14);
-    /* four different species: one that hums, one that strikes, one that's strange, and any other. Which of them rules is up to the planet */
-    static const int HUM[5] = { S_GROUND, S_CHOIR, S_AURORA, S_BOWED, S_GROWL }, HIT[4] = { S_BELLS, S_STRINGS, S_MACHINE, S_RAIN }, ODD[4] = { S_CREATURES, S_SIGNAL, S_STORM, S_DUST };
-    p->home[0] = HUM[ri(&r, 0, 5)]; p->home[1] = HIT[ri(&r, 0, 4)]; p->home[2] = ODD[ri(&r, 0, 4)];
-    do p->home[3] = ri(&r, 0, S_DUST + 1); while (p->home[3] == p->home[0] || p->home[3] == p->home[1] || p->home[3] == p->home[2]);
-    for (int i = 0; i < 3; i++) { int j = ri(&r, i, 4), t = p->home[i]; p->home[i] = p->home[j]; p->home[j] = t; }
-    p->law = ri(&r, 0, L_SHADOW + 1); p->law_a = rf(&r); p->law_b = rf(&r); p->law2 = -1;
-    p->pull = p->law == L_HEAVY ? ru(&r, .42f, .6f) : p->law == L_THIN ? ru(&r, 1.9f, 2.8f) : powf(2, ru(&r, -.7f, .9f));
-    for (int i = 0; i < 3; i++) p->stuff[i] = ri(&r, 0, 10);
-    p->strict = rf(&r) < .45f ? 1 : rf(&r) * .6f;
-    p->size = powf(2, ru(&r, -.8f, .8f));
-    p->odd = rf(&r) * rf(&r);
-    { static const int ROOM_[6] = { 0, 0, 1, 1, 1, 2 }; p->room = ROOM_[ri(&r, 0, 6)]; }
+    Rnd r; rnd_seed(&r, w->seed, 7700);
+    memset(p, 0, sizeof(*p));
+    p->mood = mood_of(w->seed);
+    const Feel *f = &FEEL[p->mood];
+    p->root = f->root * powf(2, ru(&r, -.3f, .3f));
+    p->scale = f->scale[ri(&r, 0, 3)];
+    p->reg = f->reg * powf(2, ru(&r, -.55f, .55f));
+    /* the family: two to four of the mood's own, and one rare one */
+    int pool[5]; memcpy(pool, f->pool, sizeof(pool));
+    int common = 2 + ri(&r, 0, 3);
+    for (int i = 0; i < common; i++) { int j = ri(&r, i, 5), t = pool[i]; pool[i] = pool[j]; pool[j] = t; p->fam[i] = pool[i]; }
+    p->fam[common] = f->rare[ri(&r, 0, 2)];
+    p->kin = common + 1;
+    for (int i = 0; i < p->kin; i++) p->inst[i] = instrument(f, p->fam[i], w->seed);
+    /* who has which land: canyons and plains never the same one, and what stands in them never the one that's all around it */
+    int deal[4] = { 0, 1, 2, 3 }; for (int i = 0; i < common - 1; i++) { int j = ri(&r, i, common), t = deal[i]; deal[i] = deal[j]; deal[j] = t; }
+    int canyon = deal[0], plain = deal[1], small = rnd(&r) >> 9 & 1;
+    p->lean[T_CANYON] = canyon; p->lean[T_PLAIN] = plain;
+    p->lean[T_TOWER] = common > 3 || (common == 3 && small) ? deal[2] : plain;
+    p->lean[T_CRACK] = common > 3 ? deal[3] : common == 3 && !small ? deal[2] : canyon;
+    int law = ri(&r, 0, 3);
+    p->law = f->law[law]; p->law2 = -1; p->law_a = rf(&r); p->law_b = rf(&r);
+    p->pull = p->law == L_HEAVY ? ru(&r, .55f, .7f) : p->law == L_THIN ? ru(&r, 1.3f, 1.7f) : 1;
+    p->stuff[0] = p->stuff[1] = f->stuff[0]; p->stuff[2] = f->stuff[1];
+    p->strict = f->strict; p->speed = f->speed;
+    p->size = powf(2, ru(&r, -.4f, .4f)) / sqrtf(p->reg);
+    p->odd = f->odd * ru(&r, .5f, 1.5f);
+    p->room = f->echo;
     p->wind = powf(2, ru(&r, -1, 1));
-    /* What came with 0.6.0 is thrown with other dice, so the planets people had already been to stayed themselves: everywhere one newcomer moved in,
-     * as the rarest of the four, and one planet in three belongs to the newcomers. Do it like this again next time: never touch the throws above */
-    rnd_seed(&r, w->seed, 6006);
-    static const int NEW[6] = { S_ORGAN, S_WHALES, S_MUSICBOX, S_INSECTS, S_LAVA, S_SPEECH };
-    int one = ri(&r, 0, 6), other = (one + ri(&r, 1, 6)) % 6;
-    p->home[3] = NEW[one];
-    if (rf(&r) < .36f) {
-        p->home[0] = NEW[other];
-        if (rf(&r) < .8f) p->law = ri(&r, L_TIDE, LAWS);
-        if (rf(&r) < .5f) p->law2 = ri(&r, 1, LAWS);
-        if (p->law2 == p->law || p->law == L_CLEAR || p->law2 == L_HEAVY || p->law2 == L_THIN || (p->law2 == L_FROZEN && p->law == L_MAGNET)) p->law2 = -1;
+    p->gap = f->gap * ru(&r, .7f, 1.3f); if (p->gap > .9f) p->gap = .9f;
+    p->slot = f->slot * powf(2, ru(&r, -.8f, .8f));
+    p->grit = f->grit * ru(&r, .6f, 1.4f);
+    p->hp = f->hp * powf(2, ru(&r, -.4f, .4f));
+    p->lp = f->lp * powf(2, ru(&r, -.4f, .4f));
+    /* two places where this planet's air rings: its own, not the mood's */
+    for (int i = 0; i < 2; i++) {
+        float lo = p->hp * 1.3f, hi = p->lp * .8f; if (hi > 3200) hi = 3200; if (hi < lo * 2) hi = lo * 2;     /* no higher: a sharp ring up there hurts */
+        p->peak[i] = lo * powf(hi / lo, i ? ru(&r, .5f, 1) : ru(&r, 0, .5f));
+        p->lift[i] = ru(&r, 3, 7);
+    }
+}
+
+void land_lean(const World *w, float x, float y, float a, float wx, float wy, float *out)
+{
+    enum { N = 11 };
+    float c = cosf(a), s = sinf(a), count[TERRAINS] = { 0 }, fine = .04f;
+    for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) {
+        float u = ((i + .5f) / N - .5f) * wx, v = ((j + .5f) / N - .5f) * wy, X = x + u * c + v * s, Y = y + u * s - v * c, h = world_height(w, X, Y, fine);
+        if (world_ink(w, X, Y)) count[h > -1.1f ? T_TOWER : T_CANYON]++;
+        else count[h < -.06f ? T_CRACK : T_PLAIN]++;
+    }
+    /* towers and cracks are small things in a big place: a few of them already set the tone */
+    static const float SAYS[TERRAINS] = { 1, 2.6f, 5, .85f };
+    float sum = 0;
+    for (int i = 0; i < TERRAINS; i++) { out[i] = count[i] * SAYS[i]; sum += out[i]; }
+    for (int i = 0; i < TERRAINS; i++) out[i] /= sum;
+}
+
+void planet_body(const Planet *p, float *ring, int n)
+{
+    float peak = 1e-5f;
+    for (int i = 0; i < n * 2; i++) if (fabsf(ring[i]) > peak) peak = fabsf(ring[i]);
+    /* silence: whole beats of it, the same beat all over the planet */
+    int beats = (int)((float)n / RATE / p->slot + .5f); if (beats < 2) beats = 2;
+    uint32_t bits = 0; { Rnd r; rnd_seed(&r, p->inst[0], 3); for (int i = 0; i < 16; i++) if (rf(&r) > p->gap) bits |= 1u << i; }
+    if (!bits) bits = 1;
+    if (p->gap > .02f) {
+        float g = bits & 1 ? 1 : 1 - p->gap, step = 1.f / (RATE * (p->slot < .3f ? .012f : .07f));
+        for (int turn = 0; turn < 2; turn++) for (int b = 0; b < beats; b++) {
+            float to = bits >> (b % 16) & 1 ? 1 : 1 - p->gap;
+            for (int i = (int)((double)n * b / beats), e = (int)((double)n * (b + 1) / beats); i < e; i++) {
+                g += g < to ? (to - g < step ? to - g : step) : (g - to < step ? to - g : -step);
+                if (turn) { ring[2 * i] *= g; ring[2 * i + 1] *= g; }
+            }
+        }
+    }
+    float drive = p->grit / peak * 2, back = p->grit > .05f ? peak * (1 + 2 * p->grit) / (2 * p->grit) : 0;
+    float kh = 1 - expf(-TAU * p->hp / RATE), kl = 1 - expf(-TAU * (p->lp > 20000 ? 20000 : p->lp) / RATE);
+    float f[2], q = .16f;
+    for (int i = 0; i < 2; i++) f[i] = 2 * sinf(3.14159f * (p->peak[i] > 7000 ? 7000 : p->peak[i]) / RATE);
+    for (int ch = 0; ch < 2; ch++) {
+        float lo = 0, h2 = 0, l1 = 0, l2 = 0, s0 = 0, s1 = 0, t0 = 0, t1 = 0;
+        /* a quarter second run-up, so the end meets the start */
+        int warm = n < RATE / 4 ? n : RATE / 4;
+        for (int i = -warm; i < n; i++) {
+            int j = i < 0 ? i + n : i;
+            float x = ring[2 * j + ch];
+            if (back > 0) { float d = x * drive; x = d / (1 + fabsf(d)) * back; }
+            lo += (x - lo) * kh; x -= lo; h2 += (x - h2) * kh; x -= h2;
+            l1 += (x - l1) * kl; l2 += (l1 - l2) * kl; x = l2;
+            s0 += f[0] * s1; s1 += f[0] * (x - s0 - q * s1);
+            t0 += f[1] * t1; t1 += f[1] * (x - t0 - q * t1);
+            float y = x * .14f + s1 * q * p->lift[0] + t1 * q * p->lift[1];
+            if (i >= 0) ring[2 * j + ch] = y;       /* only from the second pass on: the run-up read the untouched end */
+        }
     }
 }
 float planet_note(const Planet *p, int s)
@@ -88,7 +207,6 @@ void species_name(const Planet *p, int kind, uint32_t seed, char *o, int n)
     if (kind == S_BELLS) snprintf(o, (size_t)n, "%s bells", m); else if (kind == S_STRINGS) snprintf(o, (size_t)n, "%s strings", m); else if (kind == S_BOWED) snprintf(o, (size_t)n, "bowed %s", m);
     else snprintf(o, (size_t)n, "%s", PLAIN[kind]);
 }
-int planet_home(const Planet *p, uint32_t r) { r %= 100; return p->home[r < 44 ? 0 : r < 70 ? 1 : r < 87 ? 2 : 3]; }
 const char *law_says(int law)
 {
     static const char *const SAY[LAWS] = { "clear air", "heavy: everything is low", "thin: everything is small and high", "under water", "time runs backwards", "every sound has a mirror image", "frozen: nothing ever ends", "time is broken", "rust on everything", "magnetic", "the air bends", "every sound has a shadow",
@@ -97,13 +215,6 @@ const char *law_says(int law)
 }
 const char *law_word(int law) { static const char *const WORD[LAWS] = { "clear", "heavy", "thin", "drowned", "backwards", "mirrored", "frozen", "broken", "rusty", "magnetic", "bent", "shadowed", "tidal", "answered", "flickering", "folded", "speaking", "climbing" }; return WORD[law]; }
 const char *planet_stuff(const Planet *p, int i) { return STUFF[p->stuff[i % 3]].name; }
-int species_near(const World *w, const Planet *p, float x, float y, float wide)
-{
-    int L = (int)floorf(log2f(wide) + .5f); float cell = powf(2, L) * .55f;
-    Rnd r; rnd_seed(&r, w->seed ^ (uint32_t)((int)floorf(x / cell) * 7919 + L * 131), (uint32_t)(int)floorf(y / cell));
-    return planet_home(p, rnd(&r));
-}
-
 /* ---------- reading the land ---------- */
 
 typedef struct { float t, len, p, v, pan; int line; } Note;      /* t, len: 0..1 of the loop; p: how high, 0..1; v: how hard */
@@ -166,7 +277,7 @@ static float line_at(const Land *l, int i, float t)      /* 0..1, soft, round an
 
 /* ---------- tools ---------- */
 
-typedef struct { float *o; int n; const World *w; const Planet *p; Land l; Rnd r; float sec, up, x, y, a, wx, wy; int busy; uint32_t seed; volatile int *drop; } Ctx;
+typedef struct { float *o; int n; const World *w; const Planet *p; Land l; Rnd r, ins; float sec, up, x, y, a, wx, wy; int busy; uint32_t seed; volatile int *drop; } Ctx;
 static inline void put(Ctx *c, int i, float s, float gl, float gr) { i %= c->n; if (i < 0) i += c->n; c->o[2 * i] += s * gl; c->o[2 * i + 1] += s * gr; }
 static void pan_of(float p, float *l, float *r) { p = .12f + .76f * (p < 0 ? 0 : p > 1 ? 1 : p); *l = cosf(p * TAU / 4); *r = sinf(p * TAU / 4); }
 static float pitch(Ctx *c, float p, float lo, float hi) { return planet_note(c->p, step_at(c->p, lo * powf(hi / lo, p))) * c->up; }
@@ -206,8 +317,8 @@ static void sing_ground(Ctx *c)
     int voices = 3, hop = 1200, hops = c->n / hop + 1;
     float R = (c->wx < c->wy ? c->wx : c->wy) * .5f, ca = cosf(c->a), sa = sinf(c->a);
     for (int v = 0; v < voices && !*c->drop; v++) {
-        float f = pitch(c, .12f + .3f * v + .2f * c->l.note[v % c->l.n].p, c->p->root * 1.2f, c->p->root * 9), tb[2][T], rx = R * ru(&c->r, .3f, .95f), ry = R * ru(&c->r, .3f, .95f), ph = rf(&c->r), gl, gr;
-        int lob = ri(&c->r, 1, 4), r = 1 + (int)(f / 70); double turns = floor((double)f * c->n / RATE + .5), inc = turns / c->n;
+        float f = pitch(c, .12f + .3f * v + .2f * c->l.note[v % c->l.n].p, c->p->root * 1.2f, c->p->root * 9), tb[2][T], rx = R * ru(&c->ins, .3f, .95f), ry = R * ru(&c->ins, .3f, .95f), ph = rf(&c->ins), gl, gr;
+        int lob = ri(&c->ins, 1, 4), r = 1 + (int)(f / 70); double turns = floor((double)f * c->n / RATE + .5), inc = turns / c->n;
         if (inc <= 0) inc = 1. / c->n;
         pan_of(.5f + (v - 1) * .34f, &gl, &gr);
         memset(tb, 0, sizeof(tb));
@@ -241,7 +352,7 @@ static void sing_bells(Ctx *c)
 static void sing_strings(Ctx *c)
 {
     const Stuff *m = stuff(c); static float d[4096];
-    int way = ri(&c->r, 0, 6), chord = way == 1 ? 3 + ri(&c->r, 0, 3) : 1, rep = way == 2 ? 3 + ri(&c->r, 0, 6) : 1; float reg = powf(2, ru(&c->r, -1.2f, 1.3f)), pickup = ru(&c->r, .06f, .5f), body = ru(&c->r, 180, 1900), gap = ru(&c->r, .022f, .10f) * RATE;     /* plucked, strummed, trembling, muted, sliding, touched */
+    int way = c->seed / 11 % 6, chord = way == 1 ? 3 + ri(&c->ins, 0, 3) : 1, rep = way == 2 ? 3 + ri(&c->ins, 0, 6) : 1; float reg = powf(2, ru(&c->ins, -.6f, .8f)), pickup = ru(&c->ins, .06f, .5f), body = ru(&c->ins, 180, 1900), gap = ru(&c->ins, .022f, .10f) * RATE;     /* plucked, strummed, trembling, muted, sliding, touched */
     for (int z = 0; z < c->l.n * chord * rep && !*c->drop; z++) {
         Note *q = &c->l.note[z / (chord * rep)]; int ch = z % (chord * rep); Band bd = { 0, 0 };
         float f = planet_note(c->p, step_at(c->p, c->p->root * 1.5f * reg * powf(7, q->p)) + (way == 1 ? ch * 2 : 0)) * c->up * (way == 5 ? 2 + (z & 1) : 1), gl, gr, lp = 0, L = RATE / f, ap = 0, bend = way == 4 ? ru(&c->r, -.35f, .35f) : rf(&c->r) < .3f ? ru(&c->r, -.04f, .04f) : 0, damp = way == 3 ? .02f : .05f + .62f * m->bright, dc = 0, soft = way == 2 ? .35f + .65f * ch / rep : 1; int at = (int)(q->t * c->n + ch * gap * (way == 2 ? 1.6f : 1)), w = 0;
@@ -282,11 +393,11 @@ static void sing_choir(Ctx *c)
     int way = c->seed / 3 % 6;
     if (way == 1) {                              /* one deep throat, and the whistle in it that climbs the overtones */
         float f = pitch(c, .2f * rf(&c->r), c->p->root * 1.2f, c->p->root * 3), gl, gr; int X = more(c), steps = c->sec < 1 ? 2 : c->sec < 5 ? 6 : 14; steps += c->busy; if (steps < 1) steps = 1;
-        for (int s = 0; s < 2 && !*c->drop; s++) { Band b[3] = { { 0, 0 } }; float ph = 0, h = 8, lp = 0; pan_of(.3f + .4f * s, &gl, &gr); for (int i = -RATE / 4; i < c->n + X; i++) { float t = (float)((i + c->n) % c->n) / c->n; int k = (int)(t * steps) % steps; float to = 5 + (int)(9 * line_at(&c->l, 1 + s, (k + .5f) / steps)); h += (to - h) * .0009f; ph += f * (s ? 1.004f : 1) / RATE; if (ph >= 1) ph -= 1; float z = ph < .35f ? ph / .35f : 0; lp += (z * z - .12f - lp) * .6f; float y = band(&b[0], lp, 420, 5) * .5f + band(&b[1], lp, f * h, 38) * 2.4f + band(&b[2], lp, 2700, 8) * .12f; if (i >= 0) put(c, i, y * seam(c, i, X), gl, gr); } }
+        for (int s = 0; s < 2 && !*c->drop; s++) { Band b[3] = { { 0, 0 } }; float ph = 0, h = 8, lp = 0; pan_of(.3f + .4f * s, &gl, &gr); for (int i = -RATE / 4; i < c->n + X; i++) { float t = (float)((i % c->n + c->n) % c->n) / c->n; int k = (int)(t * steps) % steps; float to = 5 + (int)(9 * line_at(&c->l, 1 + s, (k + .5f) / steps)); h += (to - h) * .0009f; ph += f * (s ? 1.004f : 1) / RATE; if (ph >= 1) ph -= 1; float z = ph < .35f ? ph / .35f : 0; lp += (z * z - .12f - lp) * .6f; float y = band(&b[0], lp, 420, 5) * .5f + band(&b[1], lp, f * h, 38) * 2.4f + band(&b[2], lp, 2700, 8) * .12f; if (i >= 0) put(c, i, y * seam(c, i, X), gl, gr); } }
         return;
     }
     if (way == 2 || way == 3 || way == 4) {      /* whispers, many small mouths, or one that babbles */
-        int n = (int)(c->sec * (way == 4 ? 5.5f : 3.4f) * powf(1.45f, c->busy)) + 1, from = ri(&c->r, 0, c->w->tiny_n); float who = rf(&c->r);
+        int n = (int)(c->sec * (way == 4 ? 5.5f : 3.4f) * powf(1.45f, c->busy)) + 1, from = ri(&c->r, 0, c->w->tiny_n); float who = rf(&c->ins);
         for (int i = 0; i < n && !*c->drop; i++) {
             float t = (i + (c->w->tiny[(from + i) % c->w->tiny_n] ? .3f : 0)) / n, p = line_at(&c->l, i % LINES, t), f = pitch(c, way == 4 ? .3f + .5f * p : p, c->p->root * 2 / c->p->size, c->p->root * 11 / c->p->size); int len = (int)(RATE * (way == 2 ? ru(&c->r, .12f, .6f) : way == 3 ? ru(&c->r, .10f, .32f) : ru(&c->r, .07f, .24f)));
             throat(c, (int)(t * c->n), len, f, f * (way == 4 ? ru(&c->r, .6f, 1.7f) : ru(&c->r, .96f, 1.04f)), ru(&c->r, 0, 6), ru(&c->r, 0, 6), way == 2 ? 1 : rf(&c->r) * .2f, ru(&c->r, .4f, 1), way == 4 ? who : rf(&c->r));
@@ -304,14 +415,14 @@ static void sing_choir(Ctx *c)
 static void choir_chant(Ctx *c)
 {
     int singers = c->busy < -2 ? 2 : 5, words = (c->sec < 1 ? 1 : c->sec < 5 ? 2 : 4) * (c->busy > 2 ? 8 : c->busy > 0 ? 3 : 1), puffs = c->busy > 0 ? (int)(c->sec * (1.5f + 1.6f * c->busy)) + 1 : 0; float glide = c->busy > 0 ? .0025f : .00035f;
-    float whisper = rf(&c->r) * .35f, size = c->p->size;
+    float whisper = rf(&c->ins) * .35f, size = c->p->size;
     for (int v = 0; v < singers && !*c->drop; v++) {
         float gl, gr, f[32], ph = rf(&c->r), jit = 0, lp = 0; Band b[3] = { { 0, 0 } }; pan_of((v + .5f) / singers, &gl, &gr);
         for (int k = 0; k < words; k++) f[k] = pitch(c, (v + .3f) / singers * .8f + .25f * line_at(&c->l, v, (k + .5f) / words), c->p->root * 1.6f, c->p->root * 9);
         float now = f[words - 1], det = ru(&c->r, -.006f, .006f);
-        int m0 = ri(&c->r, 0, 6), X = more(c);
+        int m0 = ri(&c->ins, 0, 6), X = more(c);
         for (int i = -RATE / 3; i < c->n + X; i++) {
-            float t = (float)((i + c->n) % c->n) / c->n; int k = (int)(t * words) % words;
+            float t = (float)((i % c->n + c->n) % c->n) / c->n; int k = (int)(t * words) % words;
             now += (f[k] - now) * glide;
             if (!(i & 255)) jit = ru(&c->r, -.004f, .004f);
             float vib = 1 + det + jit * .4f + .006f * sinf(i * (.00068f + v * .00005f)), inc = now * vib / RATE;
@@ -331,7 +442,7 @@ static void choir_chant(Ctx *c)
 static void sing_aurora(Ctx *c)
 {
     enum { P = 44, C = 64 };
-    float ca = cosf(c->a), sa = sinf(c->a), fine = c->wx * .006f, sharp = 1.6f + rf(&c->r) * 1.6f; int passes = c->busy > 0 ? 1 + c->busy : 1, hop = c->busy < 0 ? 1 - c->busy : 1; int base = step_at(c->p, c->p->root * 2.4f), skip = SCALE[c->p->scale].n > 6 ? 2 : 1;
+    float ca = cosf(c->a), sa = sinf(c->a), fine = c->wx * .006f, sharp = 1.6f + rf(&c->ins) * 1.6f; int passes = c->busy > 0 ? 1 + c->busy : 1, hop = c->busy < 0 ? 1 - c->busy : 1; int base = step_at(c->p, c->p->root * 2.4f), skip = SCALE[c->p->scale].n > 6 ? 2 : 1;
     for (int k = 0; k < P && !*c->drop; k++) {
         float f = planet_note(c->p, base + k * skip) * c->up, e[C], mean = 0, pk = 1e-4f, gl, gr; if (f > 9000) break;
         for (int j = 0; j < C; j++) { float u = ((j + .5f) / C - .5f) * c->wx, v = ((k + .5f) / P - .5f) * c->wy; e[j] = world_height(c->w, c->x + u * ca + v * sa, c->y + u * sa - v * ca, fine); mean += e[j] / C; }
@@ -353,7 +464,7 @@ static void sing_creatures(Ctx *c)
 {
     int who = 2 + (c->seed >> 3) % 2, calls = 1 + (int)(c->sec * .55f * powf(1.35f, c->busy));
     for (int k = 0; k < who && !*c->drop; k++) {
-        float f0 = pitch(c, rf(&c->r), 260 / c->p->size, 2600 / c->p->size), rate = ru(&c->r, .04f, .19f) * c->p->size, buzz = rf(&c->r) < .5f ? 0 : ru(&c->r, .5f, 5), ratio = ru(&c->r, .25f, 3.1f), pan = (k + ru(&c->r, .2f, .8f)) / who; int kind = ri(&c->r, 0, 5), from = ri(&c->r, 0, c->w->tiny_n), syl = ri(&c->r, 2, 8);
+        float f0 = pitch(c, rf(&c->ins), 260 / c->p->size, 2600 / c->p->size), rate = ru(&c->ins, .04f, .19f) * c->p->size, buzz = rf(&c->ins) < .5f ? 0 : ru(&c->ins, .5f, 5), ratio = ru(&c->ins, .25f, 3.1f), pan = (k + ru(&c->ins, .2f, .8f)) / who; int kind = ri(&c->ins, 0, 5), from = ri(&c->r, 0, c->w->tiny_n), syl = ri(&c->ins, 2, 8);
         for (int q = 0; q < calls; q++) {
             float at = ((q + (float)k / who) / calls + ru(&c->r, -.02f, .02f)) * c->n, loud = ru(&c->r, .5f, 1), gl, gr; pan_of(pan, &gl, &gr);
             for (int s = 0; s < syl; s++) {
@@ -374,7 +485,7 @@ static void sing_creatures(Ctx *c)
 /* drops: each rises as it closes, as bubbles do */
 static void sing_rain(Ctx *c)
 {
-    float deep = powf(2, ru(&c->r, -2.2f, .8f)) / c->p->size, way = rf(&c->r) < .35f ? -.6f : rf(&c->r) < .5f ? .15f : 1.3f, slow = powf(2, ru(&c->r, -1, 2.2f)); int n = (int)(c->sec * (14 + 90 * c->l.rough) * powf(1.5f, c->busy) / sqrtf(slow)) + 2; const Stuff *m = stuff(c);
+    float deep = powf(2, ru(&c->ins, -2.2f, .8f)) / c->p->size, way = rf(&c->ins) < .35f ? -.6f : rf(&c->ins) < .5f ? .15f : 1.3f, slow = powf(2, ru(&c->ins, -1, 2.2f)); int n = (int)(c->sec * (14 + 90 * c->l.rough) * powf(1.5f, c->busy) / sqrtf(slow)) + 2; const Stuff *m = stuff(c);
     if (n > 1500) n = 1500;
     for (int k = 0; k < n && !*c->drop; k++) {
         float t = rf(&c->r), thick = line_at(&c->l, ri(&c->r, 0, LINES), t); if (rf(&c->r) > .25f + thick) continue;
@@ -390,7 +501,7 @@ static void sing_machine(Ctx *c)
 {
     int three = c->seed % 3 == 0, steps = c->sec < .4f ? 4 : c->sec < 1.4f ? 8 : c->sec < 3.5f ? 16 : c->sec < 7 ? 32 : 64, tn = c->w->tiny_n, from = ri(&c->r, 0, tn), stride = 1 + 2 * ri(&c->r, 0, 4); const uint8_t *b = c->w->tiny; const Stuff *m = stuff(c);
     if (three) steps = steps * 3 / 4;
-    float kick = ru(&c->r, 1200, 9000), snap = ru(&c->r, 1, 9), dirt = ru(&c->r, .8f, 6), swing = ru(&c->r, 0, .3f), low = pitch(c, 0, c->p->root * 1.1f, c->p->root * 2), one = (float)c->n / steps, hiss = ru(&c->r, 1500, 7000), blipr = ru(&c->r, .5f, 4.2f);
+    float kick = ru(&c->ins, 1200, 9000), snap = ru(&c->ins, 1, 9), dirt = ru(&c->ins, .8f, 6), swing = ru(&c->ins, 0, .3f), low = pitch(c, 0, c->p->root * 1.1f, c->p->root * 2), one = (float)c->n / steps, hiss = ru(&c->ins, 1500, 7000), blipr = ru(&c->ins, .5f, 4.2f);
     float dens = .55f + .13f * c->busy; int kit = c->seed / 7 % 5;
     for (int s = 0; s < steps && !*c->drop; s++) {
         int at = (int)((s + (s & 1 ? swing : 0)) * one), i0 = s % 16 * stride + from; float h = line_at(&c->l, s % LINES, (float)s / steps);
@@ -408,7 +519,7 @@ static void sing_machine(Ctx *c)
 /* somebody is sending. What they send is the code */
 static void sing_signal(Ctx *c)
 {
-    float f0 = pitch(c, rf(&c->r), 300, 1500), f1 = f0 * planet_note(c->p, 2) / planet_note(c->p, 0), baud = ru(&c->r, 7, 26) * powf(1.75f, c->busy), fine = ru(&c->r, .3f, 7); int bits = (int)(baud * c->sec) + 1, from = ri(&c->r, 0, c->w->tiny_n), way = ri(&c->r, 0, 3);
+    float f0 = pitch(c, rf(&c->ins), 300, 1500), f1 = f0 * planet_note(c->p, 2) / planet_note(c->p, 0), baud = ru(&c->ins, 7, 26) * powf(1.75f, c->busy), fine = ru(&c->ins, .3f, 7); int bits = (int)(baud * c->sec) + 1, from = ri(&c->r, 0, c->w->tiny_n), way = ri(&c->ins, 0, 3);
     double p = 0, q = 0; float key = 0, f = f0, gl, gr; Band st = { 0, 0 }, sl = { 0, 0 };
     pan_of(ru(&c->r, .25f, .75f), &gl, &gr);
     int X = more(c);
@@ -430,7 +541,7 @@ static void sing_signal(Ctx *c)
 /* something being stroked until it sings */
 static void sing_bowed(Ctx *c)
 {
-    const Stuff *m = stuff(c); int notes = ri(&c->r, 2, 6); float reg = powf(2, ru(&c->r, -.6f, 2.2f)), air = powf(6, ru(&c->r, -1, 1.2f));
+    const Stuff *m = stuff(c); int notes = ri(&c->ins, 2, 6); float reg = powf(2, ru(&c->ins, -.4f, 1.4f)), air = powf(6, ru(&c->ins, -1, 1.2f));
     for (int v = 0; v < notes && !*c->drop; v++) {
         float f = pitch(c, (v + .2f + .6f * c->l.note[(v * 3) % c->l.n].p) / notes, c->p->root * 1.6f * reg, c->p->root * 7 * reg), gl, gr; pan_of((v + .5f) / notes, &gl, &gr);
         for (int k = 0; k < 5; k++) {
@@ -448,13 +559,13 @@ static void sing_bowed(Ctx *c)
 /* low, and not in a good mood */
 static void sing_growl(Ctx *c)
 {
-    int parts = (c->sec < 1 ? 1 : c->sec < 5 ? 2 : 4) * (c->busy > 0 ? 1 << (c->busy + 1) / 2 : 1); float R = ru(&c->r, .24f, 3.6f), drive = ru(&c->r, 1.2f, 4), fb = ru(&c->r, 0, .9f), pulse = rf(&c->r) < .5f && c->busy <= 0 ? 0 : ru(&c->r, 3, 11) * powf(1.6f, c->busy); if (c->busy < -1) drive *= .5f;
-    if (rf(&c->r) < .5f) R = roundf(R * 2) / 2 + .001f;
+    int parts = (c->sec < 1 ? 1 : c->sec < 5 ? 2 : 4) * (c->busy > 0 ? 1 << (c->busy + 1) / 2 : 1); float R = ru(&c->ins, .24f, 3.6f), drive = ru(&c->ins, 1.2f, 4), fb = ru(&c->ins, 0, .9f), pulse = rf(&c->ins) < .5f && c->busy <= 0 ? 0 : ru(&c->ins, 3, 11) * powf(1.6f, c->busy); if (c->busy < -1) drive *= .5f;
+    if (rf(&c->ins) < .5f) R = roundf(R * 2) / 2 + .001f;
     if (pulse > 0) pulse = roundf(pulse * c->sec) / c->sec;
     for (int side = 0; side < 2 && !*c->drop; side++) {
         double p = 0, q = 0; float last = 0, f = 0, lp = 0, gl = side ? .35f : 1, gr = side ? 1 : .35f; int X = more(c);
         for (int i = -RATE / 4; i < c->n + X; i++) {
-            float t = (float)((i + c->n) % c->n) / c->n, to; int k = (int)(t * parts) % parts;
+            float t = (float)((i % c->n + c->n) % c->n) / c->n, to; int k = (int)(t * parts) % parts;
             if (!(i & 63)) { to = pitch(c, .1f + .8f * line_at(&c->l, 1, (k + .5f) / parts), c->p->root * 1.1f, c->p->root * 4.5f) * (side ? 1.004f : 1); f = f ? f + (to - f) * .05f : to; }
             float idx = .4f + 7 * powf(line_at(&c->l, side ? 3 : 2, t), 1.4f), amp = pulse > 0 ? .25f + .75f * powf(.5f + .5f * cosf(TAU * pulse * t * c->sec), 3) : .5f + .5f * circle(c, 1, t);
             p += f / RATE; q += f * R / RATE;
@@ -472,17 +583,17 @@ static void sing_storm(Ctx *c)
     int way = c->seed / 5 % 6, X = more(c); float gl, gr;
     if (way == 1) {                              /* thunder: a crack, and then the hills answer */
         int n = 1 + (int)(c->sec * .45f * powf(1.5f, c->busy));
-        for (int k = 0; k < n && !*c->drop; k++) { int at = (int)(c->n * (k + rf(&c->r) * .5f) / n), len = (int)(RATE * ru(&c->r, 1.2f, 3.6f)); float roll = 0, a = 0, b = 0, f = ru(&c->r, 90, 420); Band q = { 0, 0 }; pan_of(rf(&c->r), &gl, &gr);
+        for (int k = 0; k < n && !*c->drop; k++) { int at = (int)(c->n * (k + rf(&c->r) * .5f) / n), len = (int)(RATE * ru(&c->r, 1.2f, 3.6f)); float roll = 0, a = 0, b = 0, f = (90 + (c->seed % 331)) * ru(&c->r, .85f, 1.18f); Band q = { 0, 0 }; pan_of(rf(&c->r), &gl, &gr);
             for (int i = 0; i < len; i++) { float t = (float)i / len, x = ru(&c->r, -1, 1); if (!(i % 900)) roll = powf(rf(&c->r), 2); a += (roll - a) * .0012f; float cut = .008f + .12f * expf(-i / 5000.f); b += (x - b) * cut; float y = tanhf(b * 7) * (a + .9f * expf(-i / 3000.f)) * (1 - t) + band(&q, x, f, 6) * expf(-i / 9000.f) * .5f + (i < 1400 ? x * expf(-i / 260.f) * .8f : 0); put(c, at + i, y, gl, gr); } }
         return;
     }
     if (way == 2) {                              /* sand, thrown in handfuls */
-        for (int v = 0; v < 3 && !*c->drop; v++) { Band q = { 0, 0 }; float g = 0, gust = 0, f0 = ru(&c->r, 700, 5200), th = .9f - .1f * v; pan_of((v + .5f) / 3, &gl, &gr);
+        for (int v = 0; v < 3 && !*c->drop; v++) { Band q = { 0, 0 }; float g = 0, gust = 0, f0 = ru(&c->ins, 700, 5200), th = .9f - .1f * v; pan_of((v + .5f) / 3, &gl, &gr);
             for (int i = 0; i < c->n + X; i++) { float t = (float)(i % c->n) / c->n; if (!(i & 63)) gust = powf(circle(c, 2 + v + (c->busy > 0 ? c->busy * 3 : 0), t), 3) * (.2f + line_at(&c->l, v, t)); float x = ru(&c->r, -1, 1); g = fabsf(x) > th + .09f - gust * .12f ? x : g * .4f; put(c, i, band(&q, g, f0 * (.6f + 1.6f * gust), 1.4f) * (gust + .03f) * 3 * seam(c, i, X), gl, gr); } }
         return;
     }
     if (way == 3) {                              /* arcs: something is charged */
-        float hum = 50 * (1 + (int)(3 * rf(&c->r))) * c->p->pull; int n = (int)(c->sec * 4 * powf(1.7f, c->busy) * (.5f + 3 * c->l.rough)) + 1; double k = floor(hum * c->sec + .5) / c->n;
+        float hum = 50 * (1 + (int)(3 * rf(&c->ins))) * c->p->pull; int n = (int)(c->sec * 4 * powf(1.7f, c->busy) * (.5f + 3 * c->l.rough)) + 1; double k = floor(hum * c->sec + .5) / c->n;
         for (int i = 0; i < c->n; i++) { float t = (float)i / c->n, a = .25f + .75f * powf(circle(c, 2, t), 2), s = sinf(TAU * (float)fmod(k * i, 1)); s = tanhf(s * 6 + 2 * s * s) * .16f * a; put(c, i, s, 1, .8f); }
         for (int z = 0; z < n && !*c->drop; z++) { int at = (int)(rf(&c->r) * c->n), len = (int)(RATE * ru(&c->r, .02f, .35f)); float p = ru(&c->r, 90, 900), h = 0; Band q = { 0, 0 }; pan_of(rf(&c->r), &gl, &gr); for (int i = 0; i < len; i++) { if (rf(&c->r) < p / RATE) h = ru(&c->r, .5f, 1) * (rf(&c->r) < .5f ? -1 : 1); put(c, at + i, (h * .5f + band(&q, h, 1500 + 6 * p, 3)) * (1 - (float)i / len), gl, gr); h *= .82f; } }
         return;
@@ -503,7 +614,7 @@ static void sing_storm(Ctx *c)
 }
 static void storm_pipes(Ctx *c)
 {
-    static float d[4096]; float reg = powf(2, ru(&c->r, -1, 2)), hold = ru(&c->r, .93f, .995f), hard = ru(&c->r, .25f, 1.4f), far = rf(&c->r); int pipes = ri(&c->r, 1, 5);
+    static float d[4096]; float reg = powf(2, ru(&c->ins, -1, 2)), hold = ru(&c->ins, .93f, .995f), hard = ru(&c->ins, .25f, 1.4f), far = rf(&c->ins); int pipes = ri(&c->ins, 1, 5);
     for (int v = 0; v < pipes && !*c->drop; v++) {
         float f0 = pitch(c, (v + rf(&c->r) * (1 + far * 2)) / pipes * .8f, c->p->root * 1.5f * reg, c->p->root * 7 * reg), f1 = pitch(c, (v + rf(&c->r) * (1 + far * 2)) / pipes * .8f, c->p->root * 1.5f * reg, c->p->root * 7 * reg), gl, gr, lp = 0, hp = 0; int w = 0, turns = 1 + v % 2 + (c->busy > 0 ? c->busy * 2 : 0); Band b = { 0, 0 };
         pan_of((v + .5f) / pipes, &gl, &gr); memset(d, 0, sizeof(d)); int X = more(c);
@@ -521,8 +632,8 @@ static void storm_pipes(Ctx *c)
 static void sing_organ(Ctx *c)
 {
     static const float FOOT[9] = { .5f, 1, 1.5f, 2, 3, 4, 5, 6, 8 };
-    float stop[9], sum = 0, gl, gr, shake = ru(&c->r, 0, .22f), wheeze = ru(&c->r, .005f, .05f); int chords = (c->sec < 1 ? 1 : c->sec < 5 ? 2 : 4) << (c->busy > 0 ? (c->busy + 1) / 2 : 0), k6 = (int)(c->sec * ru(&c->r, 3.5f, 7)) + 1; if (chords > 16) chords = 16;
-    for (int i = 0; i < 9; i++) { stop[i] = rf(&c->r) < .5f ? ru(&c->r, .2f, 1) : 0; sum += stop[i]; } if (sum < .5f) stop[1] = stop[4] = 1;
+    float stop[9], sum = 0, gl, gr, shake = ru(&c->ins, 0, .22f), wheeze = ru(&c->ins, .005f, .05f); int chords = (c->sec < 1 ? 1 : c->sec < 5 ? 2 : 4) << (c->busy > 0 ? (c->busy + 1) / 2 : 0), k6 = (int)(c->sec * ru(&c->ins, 3.5f, 7)) + 1; if (chords > 16) chords = 16;
+    for (int i = 0; i < 9; i++) { stop[i] = rf(&c->ins) < .5f ? ru(&c->ins, .2f, 1) : 0; sum += stop[i]; } if (sum < .5f) stop[1] = stop[4] = 1;
     for (int ch = 0; ch < chords; ch++) for (int v = 0; v < 4 && !*c->drop; v++) {
         float f = pitch(c, (v + .8f * line_at(&c->l, v, (ch + .5f) / chords)) / 4, c->p->root * 1.5f, c->p->root * 9); int at = (int)((double)c->n * ch / chords), hold = c->n / chords, tail = hold / 3 < RATE / 6 ? hold / 3 : RATE / 6, len = hold + tail; float ph[9] = { 0 }, w[9], lp = 0; pan_of((v + .5f) / 4, &gl, &gr);
         for (int j = 0; j < 9; j++) { w[j] = f * FOOT[j] * (1 + ru(&c->r, -.0025f, .0025f)) / RATE; if (f * FOOT[j] > 9000) w[j] = 0; ph[j] = rf(&c->r); }
@@ -533,9 +644,9 @@ static void sing_organ(Ctx *c)
 /* thousands of legs */
 static void sing_insects(Ctx *c)
 {
-    int kinds = 3 + ri(&c->r, 0, 3);
+    int kinds = 3 + ri(&c->ins, 0, 3);
     for (int v = 0; v < kinds && !*c->drop; v++) {
-        float f = pitch(c, rf(&c->r), 700, 4200) , buzz = ru(&c->r, 16, 140) * powf(1.35f, c->busy), gl, gr, duty = ru(&c->r, .2f, .6f), g = 0, wob = ru(&c->r, .002f, .03f); if (f > 5200) f = 5200; int songs = 1 + (int)(c->sec * ru(&c->r, .3f, 3.2f)); double p = 0; buzz = floorf(buzz * c->sec + 1) / c->n; f = floorf(f * c->sec) / c->n; pan_of((v + rf(&c->r)) / kinds, &gl, &gr); float o = rf(&c->r); int X = more(c);
+        float f = pitch(c, rf(&c->ins), 700, 4200) , buzz = ru(&c->ins, 16, 140) * powf(1.35f, c->busy), gl, gr, duty = ru(&c->ins, .2f, .6f), g = 0, wob = ru(&c->ins, .002f, .03f); if (f > 5200) f = 5200; int songs = 1 + (int)(c->sec * ru(&c->ins, .3f, 3.2f)); double p = 0; buzz = floorf(buzz * c->sec + 1) / c->n; f = floorf(f * c->sec) / c->n; pan_of((v + rf(&c->r)) / kinds, &gl, &gr); float o = rf(&c->r); int X = more(c);
         for (int i = 0; i < c->n + X; i++) { float t = (float)(i % c->n) / c->n, b = fmodf(buzz * i, 1), s = fmodf(t * songs + o, 1); g += ((b < duty && s < .62f ? 1.f : 0) - g) * .03f; p += f * (1 + wob * sinf(TAU * t * songs * 3)); float x = sinf(TAU * (float)(p - floor(p)) + .8f * g * sinf(TAU * b)); put(c, i, x * g * (.35f + .65f * line_at(&c->l, v % LINES, t)) * .4f * seam(c, i, X), gl, gr); }
     }
 }
@@ -544,8 +655,10 @@ static void sing_insects(Ctx *c)
 static void sing_whales(Ctx *c)
 {
     int n = 1 + (int)(c->sec * .55f * powf(1.4f, c->busy));
+    float beast[3][6]; for (int i = 0; i < 3; i++) { float *B = beast[i]; B[0] = pitch(c, rf(&c->ins), 70, 520); B[1] = ru(&c->ins, .45f, 2.4f); B[2] = ru(&c->ins, .7f, 1.8f); B[3] = rf(&c->ins) < .35f ? ru(&c->ins, 12, 60) : 0; B[4] = ru(&c->ins, .3f, 2.4f); B[5] = rf(&c->ins) < .5f ? 1 : ru(&c->ins, .5f, 3.1f); }
     for (int k = 0; k < n + 1 && !*c->drop; k++) {
-        float a = pitch(c, rf(&c->r), 70, 520), b = a * ru(&c->r, .45f, 2.4f), m = a * ru(&c->r, .7f, 1.8f), gl, gr, creak = rf(&c->r) < .35f ? ru(&c->r, 12, 60) : 0, fm = ru(&c->r, .3f, 2.4f), r = rf(&c->r) < .5f ? 1 : ru(&c->r, .5f, 3.1f); int len = (int)(RATE * ru(&c->r, .9f, 3.4f) * (c->sec < 1.5f ? .4f : 1)), at = (int)(c->n * (k + .5f * rf(&c->r)) / (n + 1)); double p = 0, q = 0; pan_of(rf(&c->r), &gl, &gr);
+        const float *B = beast[ri(&c->r, 0, 3)];
+        float a = B[0] * (ri(&c->r, 0, 3) ? 1 : 1.5f), b = a * B[1], m = a * B[2], gl, gr, creak = B[3], fm = B[4], r = B[5]; int len = (int)(RATE * ru(&c->r, .9f, 3.4f) * (c->sec < 1.5f ? .4f : 1)), at = (int)(c->n * (k + .5f * rf(&c->r)) / (n + 1)); double p = 0, q = 0; pan_of(rf(&c->r), &gl, &gr);
         for (int i = 0; i < len; i++) { float t = (float)i / len, f = (1 - t) * (1 - t) * a + 2 * t * (1 - t) * m + t * t * b, e = sinf(3.14159f * powf(t, .7f)); p += f / RATE; q += f * r / RATE; float s = sinf(TAU * (float)(p - floor(p)) + fm * e * sinf(TAU * (float)(q - floor(q)))); if (creak > 0) s *= powf(.5f + .5f * sinf(TAU * creak * (1 + t) * i / RATE), 4); for (int ec = 0; ec < 3; ec++) put(c, at + i + ec * 15500, s * e * e * .5f * powf(.42f, ec), ec & 1 ? gr : gl, ec & 1 ? gl : gr); }
     }
 }
@@ -553,14 +666,14 @@ static void sing_whales(Ctx *c)
 /* a little machine that knows one tune: the heights of the land */
 static void sing_musicbox(Ctx *c)
 {
-    const Stuff *m = stuff(c); int per = c->sec < .4f ? 4 : c->sec < 1.4f ? 8 : c->sec < 3 ? 16 : c->sec < 6 ? 32 : 64, hands = 1 + c->seed % 3, base = step_at(c->p, c->p->root * (5 + 6 * rf(&c->r))), span = 9 + ri(&c->r, 0, 8), was = 99; per = per * (c->busy < 0 ? 4 + c->busy / 2 : 4 + c->busy) / 4; if (per < 2) per = 2;
+    const Stuff *m = stuff(c); int per = c->sec < .4f ? 4 : c->sec < 1.4f ? 8 : c->sec < 3 ? 16 : c->sec < 6 ? 32 : 64, hands = 1 + c->seed % 3, base = step_at(c->p, c->p->root * (5 + 6 * rf(&c->ins))), span = 9 + ri(&c->ins, 0, 8), was = 99; per = per * (c->busy < 0 ? 4 + c->busy / 2 : 4 + c->busy) / 4; if (per < 2) per = 2;
     for (int h = 0; h < hands; h++) { int cyc = h ? per * (h + 1) / (h + 2) : per; if (cyc < 2) cyc = 2; for (int i = 0; i < cyc && !*c->drop; i++) { float t = (float)i / cyc, y = line_at(&c->l, (h * 2 + 1) % LINES, t); int st = base + (int)(y * span) - h * SCALE[c->p->scale].n, on = c->w->tiny[(c->seed % 97 + (uint32_t)i * (h + 1)) % (uint32_t)c->w->tiny_n]; if (!on && (st == was || h)) continue; was = st; Stuff q = *m; q.ring = .5f + .3f * m->ring; if (q.ring > 1.3f) q.ring = 1.3f; strike(c, &q, planet_note(c->p, st) * c->up, (int)(t * c->n), (on ? .8f : .4f) * (h ? .6f : 1), .25f + .5f * y, .5f); } }
 }
 
 /* something thick, boiling slowly */
 static void sing_lava(Ctx *c)
 {
-    int n = (int)(c->sec * 5 * powf(1.55f, c->busy) * (.6f + 2 * c->l.rough)) + 2; float thick = powf(2, ru(&c->r, -2.6f, 1.1f)), glue = ru(&c->r, .3f, 9), ring = ru(&c->r, 1.5f, 16), floor_ = rf(&c->r) * rf(&c->r) * 4; int fizz = rf(&c->r) < .35f, clusters = 1 + ri(&c->r, 0, 5); if (fizz) n = n * 5 / 2;
+    int n = (int)(c->sec * 5 * powf(1.55f, c->busy) * (.6f + 2 * c->l.rough)) + 2; float thick = powf(2, ru(&c->ins, -2.6f, 1.1f)), glue = ru(&c->ins, .3f, 9), ring = ru(&c->ins, 1.5f, 16), floor_ = rf(&c->ins) * rf(&c->ins) * 4; int fizz = rf(&c->ins) < .35f, clusters = 1 + ri(&c->ins, 0, 5); if (fizz) n = n * 5 / 2;
     for (int k = 0; k < n && !*c->drop; k++) {
         float t = (float)k / n + ru(&c->r, 0, .7f) / n, h = line_at(&c->l, k % LINES, t), f = pitch(c, h, 75, 640) / thick, gl, gr, up = ru(&c->r, .5f, 5); int len = (int)(RATE * ru(&c->r, .05f, .30f) * (fizz ? .3f : 1) * sqrtf(thick)); if (circle(c, clusters, t) < .35f) continue; double p = 0; Band b = { 0, 0 }; pan_of(rf(&c->r), &gl, &gr);
         for (int i = 0; i < len; i++) { float x = (float)i / len, q = f * (1 + (up - 1) * powf(x, glue * .5f + .5f)); p += q / RATE; float s = 2 * (float)(p - floor(p)) - 1; s = band(&b, tanhf(s * 2), q * (2 + 5 * x), ring); put(c, (int)(t * c->n) + i, s * sinf(3.14159f * powf(x, .5f)) * (.4f + .6f * h), gl, gr); }
@@ -571,7 +684,7 @@ static void sing_lava(Ctx *c)
 /* someone reads the code aloud, in a language we don't have */
 static void sing_speech(Ctx *c)
 {
-    const char *z = c->w->code; int len = (int)strlen(z), from = ri(&c->r, 0, len), n = (int)(c->sec * (2.2f + 5 * rf(&c->r)) * powf(1.4f, c->busy)) + 1, robot = rf(&c->r) < .4f; float big = powf(2, ru(&c->r, -1.1f, 1.1f)), hush = rf(&c->r) < .25f ? .9f : .08f, sing = rf(&c->r) < .3f ? 1 : 0, voice = pitch(c, .4f * rf(&c->r), 95 / big, 280 / big), at = 0, unit = (float)c->n / n, f = voice, pan = ru(&c->r, .35f, .65f);
+    const char *z = c->w->code; int len = (int)strlen(z), from = ri(&c->r, 0, len), n = (int)(c->sec * (2.2f + 5 * rf(&c->r)) * powf(1.4f, c->busy)) + 1, robot = rf(&c->ins) < .4f; float big = powf(2, ru(&c->ins, -1.1f, 1.1f)), hush = rf(&c->ins) < .25f ? .9f : .08f, sing = rf(&c->ins) < .3f ? 1 : 0, voice = pitch(c, .4f * rf(&c->ins), 95 / big, 280 / big), at = 0, unit = (float)c->n / n, f = voice, pan = ru(&c->ins, .35f, .65f);
     for (int i = 0; i < n && !*c->drop; i++, at += unit) {
         int k = (unsigned char)z[(from + i) % len]; if (k % 11 == 0) continue;                               /* a breath */
         float g = sing > 0 ? pitch(c, line_at(&c->l, 2, (float)i / n), voice, voice * 4) : voice * (1 + .5f * line_at(&c->l, 2, (float)i / n)) * (robot ? 1 : 1.06f - .12f * (i % 5) / 5); int L = (int)(unit * (.55f + .5f * (k % 3) / 2.f)); if (L > RATE / 2) L = RATE / 2;
@@ -583,13 +696,13 @@ static void sing_speech(Ctx *c)
 
 /* ---------- the laws. All of them go round with the loop ---------- */
 
-static inline float at_ring(const float *r, int n, int ch, double p) { p = fmod(p, n); if (p < 0) p += n; int a = (int)p; if (a >= n) a = 0; int b = a + 1 < n ? a + 1 : 0; float f = (float)(p - a); return r[2 * a + ch] + (r[2 * b + ch] - r[2 * a + ch]) * f; }
-static void fft(float *re, float *im, int n)
+static inline float at_ring(const float *r, int n, int ch, double p) { if (p < 0 || p >= n) { p -= n * (double)(long)(p / n); if (p < 0) p += n; } int a = (int)p; if (a >= n) a = 0; int b = a + 1 < n ? a + 1 : 0; float f = (float)(p - a); return r[2 * a + ch] + (r[2 * b + ch] - r[2 * a + ch]) * f; }
+static void fft(float *re, float *im, int n, const float *tw)      /* tw: n/2 turns, cos and sin, worked out once */
 {
     for (int i = 1, j = 0; i < n; i++) { int b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { float t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
     for (int l = 2; l <= n; l <<= 1) {
-        double a = -6.283185307179586 / l, wr = cos(a), wi = sin(a);
-        for (int i = 0; i < n; i += l) { double cr = 1, ci = 0; for (int k = 0; k < l / 2; k++) { int x = i + k, y = x + l / 2; float r = (float)(re[y] * cr - im[y] * ci), m = (float)(re[y] * ci + im[y] * cr); re[y] = re[x] - r; im[y] = im[x] - m; re[x] += r; im[x] += m; double t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t; } }
+        int step = n / l;
+        for (int i = 0; i < n; i += l) for (int k = 0; k < l / 2; k++) { int x = i + k, y = x + l / 2; float cr = tw[2 * k * step], ci = tw[2 * k * step + 1], r = re[y] * cr - im[y] * ci, m = re[y] * ci + im[y] * cr; re[y] = re[x] - r; im[y] = im[x] - m; re[x] += r; im[x] += m; }
     }
 }
 static int more_n(int n) { return n / 8 < 400 ? n / 8 : 400; }
@@ -612,17 +725,19 @@ static void one_law(const Planet *p, uint32_t seed, float *ring, int n, volatile
         break; }
     case L_FROZEN: {                             /* the colours stay, the moments are gone */
         int W = 1 << 15; while (W > 512 && W > n * 2) W >>= 1;
-        float *re = malloc((size_t)W * sizeof(float)), *im = malloc((size_t)W * sizeof(float)); int hops = n * 4 / W; if (hops < 4) hops = 4;
-        for (int h = 0; re && im && h < hops && !*drop; h++) for (int ch = 0; ch < 2; ch++) {
+        float *re = malloc((size_t)W * sizeof(float)), *im = malloc((size_t)W * sizeof(float)), *tw = malloc((size_t)W * sizeof(float)), *win = malloc((size_t)W * sizeof(float)); int hops = n * 4 / W; if (hops < 4) hops = 4;
+        for (int i = 0; tw && win && i < W / 2; i++) { tw[2 * i] = (float)cos(-6.283185307179586 * i / W); tw[2 * i + 1] = (float)sin(-6.283185307179586 * i / W); }
+        for (int i = 0; win && i < W; i++) win[i] = .5f - .5f * cosf(TAU * i / W);
+        for (int h = 0; re && im && tw && win && h < hops && !*drop; h++) for (int ch = 0; ch < 2; ch++) {
             int at = (int)((double)n * h / hops);
-            for (int i = 0; i < W; i++) { float w = .5f - .5f * cosf(TAU * i / W); re[i] = ring[2 * ((at + i) % n) + ch] * w; im[i] = 0; }
-            fft(re, im, W);
+            for (int i = 0; i < W; i++) { re[i] = ring[2 * ((at + i) % n) + ch] * win[i]; im[i] = 0; }
+            fft(re, im, W, tw);
             for (int i = 1; i < W / 2; i++) { float m = sqrtf(re[i] * re[i] + im[i] * im[i]), a = rf(&r) * TAU; re[i] = m * cosf(a); im[i] = -m * sinf(a); re[W - i] = re[i]; im[W - i] = -im[i]; }
             re[0] = im[0] = re[W / 2] = im[W / 2] = 0;
-            fft(re, im, W);
-            for (int i = 0; i < W; i++) o[2 * ((at + i) % n) + ch] += re[i] / W * (.5f - .5f * cosf(TAU * i / W));
+            fft(re, im, W, tw);
+            for (int i = 0; i < W; i++) o[2 * ((at + i) % n) + ch] += re[i] / W * win[i];
         }
-        free(re); free(im); break; }
+        free(re); free(im); free(tw); free(win); break; }
     case L_BROKEN: {                             /* moments get stuck, or lost */
         int parts = sec < .6f ? 4 : sec < 2.5f ? 8 : 16, fade = 160; parts *= 1 + (A > .6f);
         for (int s = 0; s < parts; s++) {
@@ -692,14 +807,14 @@ void planet_law(const Planet *p, uint32_t seed, float *ring, int n, volatile int
     if (p->law2 > 0 && !*drop) { Planet q = *p; q.law = p->law2; q.law_a = p->law_b * .8f; q.law_b = p->law_a; one_law(&q, seed + 9, ring, n, drop); }
 }
 
-void species_sing(int kind, const World *w, const Planet *p, uint32_t seed, float x, float y, float a, float wx, float wy, float up, int busy, float *ring, int n, float gain, volatile int *drop)
+void species_sing(int kind, const World *w, const Planet *p, uint32_t seed, uint32_t take, float x, float y, float a, float wx, float wy, float up, int busy, float *ring, int n, float gain, volatile int *drop)
 {
     static void (*const VOICE[SPECIES])(Ctx *) = { sing_ground, sing_bells, sing_strings, sing_choir, sing_aurora, sing_creatures, sing_rain, sing_machine, sing_signal, sing_bowed, sing_growl, sing_storm, 0, sing_organ, sing_insects, sing_whales, sing_musicbox, sing_lava, sing_speech };
     if (kind < 0 || kind >= SPECIES || !VOICE[kind]) return;
     Ctx *c = calloc(1, sizeof(*c)); float *o = calloc((size_t)n * 2, sizeof(float)); double sq = 0, ml = 0, mr = 0; float pk = 1e-5f;
     if (!c || !o) { free(c); free(o); return; }
-    c->o = o; c->n = n; c->w = w; c->p = p; c->sec = (float)n / RATE; c->up = up * p->pull; c->x = x; c->y = y; c->a = a; c->wx = wx; c->wy = wy; c->busy = busy; c->seed = seed; c->drop = drop;
-    rnd_seed(&c->r, seed, 99);
+    c->o = o; c->n = n; c->w = w; c->p = p; c->sec = (float)n / RATE; c->up = up * p->pull * p->reg; c->x = x; c->y = y; c->a = a; c->wx = wx; c->wy = wy; c->busy = busy; c->seed = seed; c->drop = drop;
+    rnd_seed(&c->r, take, 99); rnd_seed(&c->ins, seed, 199);
     read_land(&c->l, w, p, &c->r, x, y, a, wx, wy, c->sec, busy);
     VOICE[kind](c);
     for (int i = 0; i < n; i++) { ml += o[2 * i]; mr += o[2 * i + 1]; }

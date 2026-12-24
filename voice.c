@@ -1,5 +1,6 @@
 /* UNDERCODE - see voice.h */
 #include <math.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -251,14 +252,15 @@ float *voice_mother(const World *w)
     if (w->empty) return NULL;
     float *o = calloc(MOTHER, sizeof(float)), *hit = calloc(MOTHER, sizeof(float));
     if (!o || !hit) { free(o); free(hit); return NULL; }
-    float base = voice_hz(w, 0) * 2;
+    Planet pl; planet_of(w, &pl);
+    float base = voice_hz(w, 0) * 2 * sqrtf(pl.reg);
     int cells = w->cols * w->rows;
     double each = (double)MOTHER / cells;
     /* every black run is struck where it starts, harder if it's wide */
     for (int pass = 0; pass < MODES; pass++) {
         /* which bells this code has: from its own letters */
         int c = (unsigned char)w->code[pass % strlen(w->code)] + pass * 5;
-        float f = base * JUST[c % 7] * (1 << (pass / 4)) * (1 + .0012f * ((c * 7) % 5 - 2));
+        float f = planet_note(&pl, c % 7) / pl.root * base * (1 << (pass / 4)) * (1 + .0012f * ((c * 7) % 5 - 2));
         float ring = 2.6f / (1 + pass * .28f), rr = expf(-6.9f / (ring * RATE)), th = 2 * (float)M_PI * f / RATE, a1 = 2 * rr * cosf(th), a2 = -rr * rr, y1 = 0, y2 = 0, g = sinf(th) * .9f / (1 + pass * .22f);
         memset(hit, 0, MOTHER * sizeof(float));
         for (int i = 0; i < cells; i++) {
@@ -346,33 +348,79 @@ static void dust(const World *w, const float *mother, const Ear *at, float fx, f
     free(o);
 }
 
+/* the second voice, sung beside the first: the chip has cores to spare, and the two share nothing */
+typedef struct { int kind, bz; const World *w; const Planet *p; const float *mother; const Ear *at; float fx, fy, wx, wy, up, gain, *ring; int pitch, n; uint32_t inst, take; volatile int *drop; } Part;
+static void *part_sing(void *x)
+{
+    Part *q = x;
+    if (q->kind == S_DUST) dust(q->w, q->mother, q->at, q->fx, q->fy, q->wx, q->wy, q->pitch, q->bz, q->inst ^ q->take, q->ring, q->n, q->gain, q->drop);
+    else species_sing(q->kind, q->w, q->p, q->inst, q->take, q->fx, q->fy, q->at->a, q->wx, q->wy, q->up, q->bz, q->ring, q->n, q->gain, q->drop);
+    return NULL;
+}
+
 float *voice_scan(const World *w, const float *mother, const Ear *at, float fx, float fy, float wx, float wy, int pitch, int size, const Shape *shape, uint32_t roll, int n, char *name, int name_n, volatile int *drop)
 {
     float *o = calloc((size_t)(LEAD + n) * 2, sizeof(float)), *ring = o ? o + 2 * LEAD : NULL, wide = wide_at(at->z), c = cosf(at->a), s = sinf(at->a);
     if (!o) return NULL;
     Planet p; planet_of(w, &p);
-    /* who sings here? Whoever is at home in this region, unless something alive is in the light: then that comes first */
-    Spot sp[64], lead[2] = { { 0 } }; int k = world_life(w, fx, fy, wide, (wx + wy) * .75f, sp, 64), lives = 0;
+    /* Who sings here? The planet's family, and nobody else. The ground under the light says who leads: canyons, towers, cracks and plains
+     * each lean to one of them, and a mixed patch is a blend. A sign of life in the light is a special moment, from the same family */
+    Spot sp[64], lead = { 0 }; int k = world_life(w, fx, fy, wide, (wx + wy) * .75f, sp, 64), lives = 0;
     for (int i = 0; i < k; i++) {
-        float dx = sp[i].x - fx, dy = sp[i].y - fy, u = (dx * c + dy * s) / wx, v = (dx * s - dy * c) / wy;
-        if (fabsf(u) > .5f || fabsf(v) > .5f || sp[i].k < .2f) continue;
-        if (!lives || sp[i].k * (1 - hypotf(u, v)) > lead[0].k) { lead[1] = lead[0]; lead[0] = sp[i]; lead[0].k = sp[i].k * (1 - hypotf(u, v)); } else if (lives == 1) lead[1] = sp[i];
+        float dx = sp[i].x - fx, dy = sp[i].y - fy, u = (dx * c + dy * s) / wx, v = (dx * s - dy * c) / wy, how;
+        if (fabsf(u) > .5f || fabsf(v) > .5f || sp[i].k < .45f || hypotf(u, v) > .27f) continue;
+        how = sp[i].k * (1 - hypotf(u, v));
+        if (!lives || how > lead.k) { lead = sp[i]; lead.k = how; }
         lives++;
     }
-    int home = species_near(w, &p, fx, fy, wide), kind = home;
-    uint32_t seed = w->seed ^ (uint32_t)(int32_t)floorf(fx / wide * 23) * 7919u ^ (uint32_t)(int32_t)floorf(fy / wide * 23) * 104729u ^ (uint32_t)(int32_t)(at->z * 40) * 1299709u;
-    if (lives) { seed = lead[0].seed; kind = (seed >> 11) % 9 ? planet_home(&p, seed >> 13) : (int)((seed >> 13) % SPECIES); }      /* now and then a stranger, from another planet */
-    if (roll) { kind = (kind + (int)roll * 5) % SPECIES; seed += roll * 2654435761u; }                                           /* another ear */
-    char who[40]; species_name(&p, kind, seed, who, sizeof(who)); snprintf(name, (size_t)name_n, "%s", who);
-    /* another ear, and sometimes a law from somewhere else comes along */
-    if (roll && (seed >> 7) % 100 < 55) { int l = 1 + (int)((seed >> 14) % (LAWS - 1)); if (l != p.law && l != L_HEAVY && l != L_THIN) { p.law2 = l; snprintf(name, (size_t)name_n, "%s %s", law_word(l), who); } }
-    float up = planet_note(&p, pitch) / p.root;
-#define HEAR(kd, sd, bz, gain) do { if ((kd) == S_DUST) dust(w, mother, at, fx, fy, wx, wy, pitch, bz, sd, ring, n, gain, drop); else species_sing(kd, w, &p, sd, fx, fy, at->a, wx, wy, up, bz, ring, n, gain, drop); } while (0)
-    HEAR(kind, seed, size, 1.f);
-    if (lives > 1 && !*drop) { int q = planet_home(&p, lead[1].seed >> 13); if (q == kind) q = p.home[(lead[1].seed >> 5) % 4]; HEAR(q, lead[1].seed + roll, size - 1, .26f); }
-    else if (!*drop && (seed >> 6) % 4 == 0) { int q = home != kind ? home : p.home[(seed >> 9) % 4]; if (q != kind) HEAR(q, seed ^ 0x5bd1e995u, size - 2, lives ? .15f : .22f); }
-    planet_law(&p, seed ^ 77u, ring, n, drop);   /* and then the law of this place */
-    Shape room = { p.room, 0, 0 };
+    float land[TERRAINS]; land_lean(w, fx, fy, at->a, wx, wy, land);
+    float by[FAMILY] = { 0 }; for (int i = 0; i < TERRAINS; i++) by[p.lean[i]] += land[i];
+    int one = 0; for (int i = 1; i < p.kin; i++) if (by[i] > by[one]) one = i;
+    int two = -1; for (int i = 0; i < p.kin; i++) if (i != one && by[i] > (two < 0 ? 0 : by[two])) two = i;
+    float under = two >= 0 && by[two] > by[one] * .65f ? .8f * by[two] / by[one] : 0;
+    /* the first of the family is the planet's own voice: where another leads, it's still there underneath */
+    if (one) two = 0, under = 1;                  /* as loud as whoever leads: that is the planet's vibe */
+    int rare = p.kin - 1;
+    /* what's played: from where the light is, roughly, so a small nudge keeps the tune */
+    float cell = wide * .2f;
+    uint32_t take = w->seed ^ (uint32_t)(int32_t)floorf(fx / cell) * 7919u ^ (uint32_t)(int32_t)floorf(fy / cell) * 104729u;
+    { Rnd r; rnd_seed(&r, take, 8); take = rnd(&r); }
+    /* a few places the rare one lives without a light over it */
+    if (!lives && (take >> 7) % 100 < 7) { two = one; under = .4f; one = rare; }
+    if (lives) {                                 /* the light: the rare one, or two of the family at once */
+        take = lead.seed;
+        int was = one;
+        if ((lead.seed >> 11) % 100 < 55) one = rare; else one = (int)((lead.seed >> 3) % (uint32_t)rare);
+        two = one ? 0 : was ? was : 1; under = .6f;
+    }
+    if (roll) {                                  /* another take: the next of the family steps forward, and plays something else */
+        int was = one;
+        one = (int)((one + roll) % (uint32_t)p.kin); two = one ? 0 : was ? was : 1; under = .5f;
+        take += roll * 2654435761u;
+    }
+    /* the register of this corner of the planet: a step of its own scale up or down */
+    int shift = (int)((take >> 17) % 3) - 1;
+    float up = planet_note(&p, pitch + shift) / p.root;
+    int busy = size + p.speed + (int)((take >> 23) % 3) - 1; busy = busy < -4 ? -4 : busy > 4 ? 4 : busy;
+    int kind = p.fam[one];
+    char who[40]; species_name(&p, kind, p.inst[one], who, sizeof(who));
+    snprintf(name, (size_t)name_n, "%s%s", lives && !roll ? "a light: " : "", who);
+    if (roll) snprintf(name, (size_t)name_n, "%s, take %u", who, (unsigned)roll + 1);
+    Part first = { kind, busy, w, &p, mother, at, fx, fy, wx, wy, up, 1, ring, pitch, n, p.inst[one], take, drop }, next = first;
+    float *beside = two >= 0 && under > 0 ? calloc((size_t)n * 2, sizeof(float)) : NULL; pthread_t also; int running = 0;
+    if (beside) {
+        next.kind = p.fam[two]; next.inst = p.inst[two]; next.take = take ^ 0x5bd1e995u; next.bz = busy < -2 ? -4 : busy - 2; next.gain = under; next.ring = beside;
+        running = !pthread_create(&also, NULL, part_sing, &next);
+    }
+    part_sing(&first);
+    if (beside) {
+        if (running) pthread_join(also, NULL); else part_sing(&next);
+        for (int i = 0; i < n * 2; i++) ring[i] += beside[i];
+        free(beside);
+    }
+    planet_law(&p, take ^ 77u, ring, n, drop);   /* then the law of this place */
+    if (!*drop) planet_body(&p, ring, n);        /* and its body: silences, roughness, colour */
+    Shape room = { p.room + (lives && !roll && p.room > 0 && p.room < 4), 0, 0 };
     if (*drop || !bend(ring, n, &room, drop) || !bend(ring, n, shape, drop) || *drop) { free(o); return NULL; }
     for (int i = 0; i < LEAD; i++) { int j = n - 1 - i % n; o[2 * (LEAD - 1 - i)] = ring[2 * j]; o[2 * (LEAD - 1 - i) + 1] = ring[2 * j + 1]; }
     double sq = 0; float pk = 1e-5f;

@@ -3,6 +3,7 @@
 #include <string.h>
 #include "fly.h"
 #include "gfx.h"
+#include "moods.h"
 #include "par.h"
 
 uint32_t BONE = 0xfff4f1ec, INK_ = 0xff77706f, FAINT = 0xffaea7a4, BLUSH = 0xffee9a94;
@@ -13,6 +14,7 @@ static const Sky *over;
 static uint32_t tint[256];
 static float night, hz;
 static int16_t rim_y[SW];                         /* where the land ends */
+static const Look *look;                          /* this world's greys */
 
 static void shades(int haze)
 {
@@ -21,7 +23,14 @@ static void shades(int haze)
     for (int i = 0; i < 256; i++) {
         int k = 0;
         while (k < 4 && i > P[k + 1].at) k++;
-        float t = (float)(i - P[k].at) / (P[k + 1].at - P[k].at), r = P[k].r + (P[k + 1].r - P[k].r) * t, g = P[k].g + (P[k + 1].g - P[k].g) * t, b = P[k].b + (P[k + 1].b - P[k].b) * t;
+        float t = (float)(i - P[k].at) / (P[k + 1].at - P[k].at);
+        if (look) {                                  /* the mood bends the greys: where black and white end up, and what lies between */
+            float v = look->black + (look->white - look->black) * powf(i / 255.f, look->gamma);
+            for (k = 0; k < 4 && v > P[k + 1].at; k++) ;
+            if (k > 4 - 1) k = 3;
+            t = (v - P[k].at) / (P[k + 1].at - P[k].at); t = t > 1 ? 1 : t;
+        }
+        float r = P[k].r + (P[k + 1].r - P[k].r) * t, g = P[k].g + (P[k + 1].g - P[k].g) * t, b = P[k].b + (P[k + 1].b - P[k].b) * t;
         for (int f = 0; f < FOGS; f++) {
             float q = (float)f / (FOGS - 1);
             lut[f][i] = RGB((uint32_t)(r + (hr - r) * q) << 16 | (uint32_t)(g + (hg - g) * q) << 8 | (uint32_t)(b + (hb - b) * q));
@@ -35,7 +44,7 @@ void fly_start(void)
     for (int i = 0; i < 256; i++) { float t = i / 255.f; tint[i] = RGB((uint32_t)(i * (.96f + .03f * t)) << 16 | (uint32_t)(i * (.92f + .06f * t)) << 8 | (uint32_t)(i * (1.03f - .09f * t) > 255 ? 255 : i * (1.03f - .09f * t))); }
     shades(74);
 }
-void fly_sky(const Sky *s) { over = s; shades(s->haze); }
+void fly_sky(const Sky *s) { over = s; look = mood_look(s->mood); shades(s->haze); }
 
 float fly_wide(float z) { return 132 * powf(2, -6.1f * z); }
 
@@ -139,7 +148,7 @@ void fly_draw(const Eye *e, int coarse)
 {
     E = *e; L = lens(e->z); step = coarse ? 2 : 1; missing = 0;
     ca = cosf(e->a); sa = sinf(e->a);
-    float thick = over && over->mist ? 1.7f : 2.6f;                                   /* how far you can see */
+    float thick = !over ? 2.6f : over->mist && look->thick > 1.7f ? 1.7f : look->thick;                                   /* how far you can see */
     float under = 90 + 2.6f * L.rise;            /* what stands below the screen's edge but reaches into it */
     if (under > 330) under = 330;
     float end = e->z > .3f ? .35f + thick : 1e9f;
