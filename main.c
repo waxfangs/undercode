@@ -150,8 +150,8 @@ static void enter(const char *code, int as)      /* a new place */
     vx = vy = vz = va = 0;
     codes_about(code, title, sizeof(title), more, sizeof(more));
     Planet p; planet_of(&world, &p); home_is[0] = 0;        /* who lives here */
-    for (int i = 0; i < 5; i++) { char b[40]; species_name(&p, p.home[i], ~0u, b, sizeof(b)); size_t l = strlen(home_is); snprintf(home_is + l, sizeof(home_is) - l, "%s%s", i ? ", " : "", b); }
-    { size_t l = strlen(home_is); snprintf(home_is + l, sizeof(home_is) - l, "     %s, %s, %s", planet_stuff(&p, 0), planet_stuff(&p, 1), planet_stuff(&p, 2)); }
+    snprintf(home_is, sizeof(home_is), "%s     ", planet_law_says(&p));
+    for (int i = 0; i < 4; i++) { char b[40]; species_name(&p, p.home[i], ~0u, b, sizeof(b)); size_t l = strlen(home_is); snprintf(home_is + l, sizeof(home_is) - l, "%s%s", i ? ", " : "", b); }
     j.what = J_MOTHER; j.body = world.body; snprintf(j.code, sizeof(j.code), "%s", code);
     job(&j);
     play_lock(); voice_world(eng, &world, NULL); play_unlock();

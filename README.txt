@@ -1,4 +1,4 @@
-UNDERCODE 0.4.0
+UNDERCODE 0.5.0
 Scan a barcode or a QR code. Fall into it. It's a cold white planet, and there are sounds on it.
 
   Copy the Apps folder onto the Brick Pro's SD card, over the old one. What you've collected stays.
@@ -20,8 +20,11 @@ A: SCAN       The ship stops and shines a light on the ground. You hear what's i
                  note (on the planet's own scale), motion (still to swarm), time (0.25 to 16 s), echo, light (dark to thin), crush, play (loop or once)
               Edges, towers and cracks say more than bare ground.
 
-PLANETS       Every code has its own root note, its own scale (14 kinds, some with no octaves at all), its own three materials,
-              its own air, and five species at home there. The surface tells you which.
+PLANETS       Every code has its own root note, its own scale (14 kinds, some with no octaves at all), its own materials, air and
+              gravity, four species at home there, and a law of nature that bends everything you hear on it:
+                 clear air, heavy, thin, under water, time runs backwards, mirror images, frozen, time is broken,
+                 rust, magnetic, the air bends, shadows
+              Far out, the line in red tells you the law and who lives there. The species:
                  singing ground  a point circles over the hills, and its path is the sound wave
                  bells, strings, bowing   glass, iron, wood, skin, bronze, bone, ice, stone, wire or salt
                  choir           throats whose mouths follow the ground
