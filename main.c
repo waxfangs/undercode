@@ -450,7 +450,7 @@ static void draw_shelf(int at, float slide)
 
 static const char *const HELP[][2] = {
     { "left stick", "fly" }, { "right stick", "up falls in, down rises, sideways turns" }, { "A", "scan here" }, { "B", "rise all the way out, then back to waiting" }, { "left, right", "far out: other codes" }, { "Y", "far out: stripes or squares" },
-    { "scanning", "left stick moves the light, right stick sizes it" }, { "", "A takes it aboard, X next take, Y back one, B leaves" }, { "", "D-pad: up/down picks a knob, left/right turns it" },
+    { "scanning", "left stick moves the light, right stick sizes it" }, { "", "A takes it aboard, X next take, Y back one, B leaves" }, { "", "D-pad: left/right picks a knob, up/down turns it" },
     { "SELECT", "what's aboard, and bringing it home" }, { "L2, R2", "volume" }, { "START", "sound, air, light, leaving" } };
 enum { M_AIR, M_OUT, M_ROUTE, M_DIM, M_HELP, M_LEAVE, M_COUNT };
 static const int DIM_S[5] = { 0, 30, 60, 120, 300 };
@@ -639,8 +639,8 @@ int main(void)
             int slid = x != patch.x || y != patch.y, moved = slid || pw != patch.w || ph != patch.h;
             if (moved) { patch.rested = T; patch.stale = 1; }
             bank += (0 - bank) * (1 - expf(-dt * 4)); sway += (.25f * sinf((float)T * .7f) - sway) * (1 - expf(-dt * 4)); sill += (628 - sill) * (1 - expf(-dt * 9));
-            int turn = hit[B_RIGHT] - hit[B_LEFT];
-            knob = (knob + hit[B_DOWN] - hit[B_UP] + hit[B_R1] - hit[B_L1] + KNOBS) % KNOBS;
+            int turn = hit[B_UP] - hit[B_DOWN];             /* the knobs stand side by side: sideways walks along them, up is more */
+            knob = (knob + hit[B_RIGHT] - hit[B_LEFT] + hit[B_R1] - hit[B_L1] + KNOBS) % KNOBS;
             if (turn) {
                 static const int LO[KNOBS] = { PITCH_LO, -4, 0, 0, -5, 0, 0 }, HI[KNOBS] = { PITCH_HI, 4, 6, 5, 5, 5, 1 };
                 int *k[KNOBS] = { &pitch, &size_, &set[SET_TIME], &shape.echo, &shape.light, &shape.crush, &once }, was_k = *k[knob];
@@ -785,7 +785,10 @@ int main(void)
                     else if (i == K_LIGHT) { if (shape.light) snprintf(b, sizeof(b), "%s %d", shape.light < 0 ? "dark" : "thin", abs(shape.light)); else snprintf(b, sizeof(b), "plain"); }
                     else if (i == K_LOOP) snprintf(b, sizeof(b), "%s", once ? "once" : "loop");
                     else { int v2 = i == K_ECHO ? shape.echo : shape.crush; if (v2) snprintf(b, sizeof(b), "%d", v2); else snprintf(b, sizeof(b), "none"); }
-                    if (on) g_rect(x - 66, y - 2, 132, 62, 0xff221e21, 1);
+                    if (on) {                              /* two small arrows: up and down turn it */
+                        g_rect(x - 66, y - 2, 132, 62, 0xff221e21, 1);
+                        for (int s = -1; s < 2; s += 2) { float ax = x + 58, ay = y + 28 + s * 18; g_line(ax - 4, ay - s * 2.5f, ax, ay + s * 2.5f, 2, 0xffff9a93, 1); g_line(ax, ay + s * 2.5f, ax + 4, ay - s * 2.5f, 2, 0xffff9a93, 1); }
+                    }
                     g_text(x - g_text_w(T_SMALL, NAME[i]) / 2, y, T_SMALL, on ? 0xffff9a93 : 0xff8b8186, 1, NAME[i]);
                     g_text(x - g_text_w(T_MID, b) / 2, y + 24, T_MID, on ? 0xffffffff : 0xff3a3437, 1, b);
                 }

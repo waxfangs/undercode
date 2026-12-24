@@ -15,13 +15,13 @@
 17 stick 0.7 0.4 0 0
 17.4 stick 0 0 0 0
 18.1 shot 09-moved
-19.5 right
-19.7 down
-19.8 down
-19.9 down
-20 right
-20.1 right
-20.2 right
+19.5 up
+19.7 right
+19.8 right
+19.9 right
+20 up
+20.1 up
+20.2 up
 20.6 shot 10-knobs
 22 y
 23.6 a

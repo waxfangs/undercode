@@ -46,3 +46,4 @@ Rule from here on: time the rehearsal before and after (build it with -O3, no sa
 Measured with test/probe.c and measure.py, 48 planets x 8 spots, four sets of codes: two planets are 2.0 to 2.2 times as far apart as two spots on one planet (0.6.1: 1.13 to 1.15). The price: about 1 spot in 8 has a near twin on its planet (0.6.1: 1 to 3 in 100). If it's ever retuned, watch both numbers.
 Speed on a PC against 0.6.1: scans, ground and frames the same or a little faster. With a single core scans were about 9% slower: the second voice needs its thread. Not timed on a real Brick yet.
 Also fixed: a chanting choir on a loop under a third of a second read outside its notes.
+0.7.0 on the reel: the owner loves it. 0.7.1: the D-pad goes the way the dashboard looks: left/right picks a knob, up/down turns it (it was the other way round, and awkward).

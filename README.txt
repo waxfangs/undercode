@@ -1,4 +1,4 @@
-UNDERCODE 0.7.0
+UNDERCODE 0.7.1
 Scan a barcode or a QR code. Fall into it. It's a cold white planet, and there are sounds on it.
 
   Copy the Apps folder onto the Brick Pro's SD card, over the old one. What you've collected stays.
@@ -16,7 +16,7 @@ A: SCAN       The ship stops and shines a light on the ground. You hear what's i
               LEFT STICK moves the light. Let go and it stays exactly where you left it.
               RIGHT STICK sizes it: sideways wider, up longer. One at a time.
               A takes it aboard.   X is the next take: the same place, another sound from the same family.   Y goes back one.   B leaves.
-              Want to shape it? D-pad up/down picks a knob, left/right turns it:
+              Want to shape it? D-pad left/right picks a knob, up/down turns it:
                  note (on the planet's own scale), motion (still to swarm), time (0.25 to 16 s), echo, light (dark to thin), crush, play (loop or once)
               Edges, towers and cracks say more than bare ground.
 
