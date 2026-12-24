@@ -1,0 +1,35 @@
+name: Build Undercode
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: The whole app, rehearsed
+        run: |
+          make rehearse
+          sh test/rehearsal/go.sh /tmp/stage > /tmp/stage.txt 2>&1; tail -30 /tmp/stage.txt
+          grep -q "REHEARSAL DONE" /tmp/stage.txt
+      - name: TrimUI's own toolchain and SDK
+        run: |
+          mkdir -p kit/tc kit/sdk && cd kit
+          B=https://github.com/trimui/toolchain_sdk_smartpro/releases/download/20231018
+          curl -sSfL --retry 3 $B/aarch64-linux-gnu-7.5.0-linaro.tgz | tar xz -C tc
+          curl -sSfL --retry 3 $B/SDK_usr_tg5040_a133p.tgz | tar xz -C sdk
+      - name: Build for the Brick Pro
+        run: make brick KIT="$PWD/kit"
+      - name: Pack it
+        run: mkdir -p pack && cp -r dist/Apps README.txt pack/ && cd pack && zip -qr ../UNDERCODE.zip . && unzip -l ../UNDERCODE.zip
+      - name: Put it on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="v$(sed -n 's/^#define VERSION "\(.*\)"/\1/p' version.h)"
+          [ "$GITHUB_REF" = refs/heads/main ] || V="$V-$GITHUB_REF_NAME"
+          gh release view "$V" >/dev/null 2>&1 && gh release upload "$V" UNDERCODE.zip --clobber ||
+          gh release create "$V" UNDERCODE.zip --target "$GITHUB_SHA" --title "Undercode ${V#v}" --notes "Unzip, then copy the Apps folder onto the Brick Pro's SD card."

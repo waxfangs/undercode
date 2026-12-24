@@ -1,0 +1,6 @@
+{
+    "label": "Undercode",
+    "icon": "icon.png",
+    "launch": "launch.sh",
+    "description": "Fall into a barcode and play what's inside"
+}
