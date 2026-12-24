@@ -1,4 +1,4 @@
-UNDERCODE 0.3.0
+UNDERCODE 0.4.0
 Scan a barcode or a QR code. Fall into it. It's a cold white planet, and there are sounds on it.
 
   Copy the Apps folder onto the Brick Pro's SD card, over the old one. What you've collected stays.
@@ -9,17 +9,27 @@ IT WAITS      A slit in a white skin. Scan something and it opens. (A: the last 
 FLYING        You're in the ship, looking out. Left stick flies. Right stick: up falls in, down rises, sideways turns.
               (R1 and L1 fall and rise too.) It's quiet: cold air, nothing else. START, "the air" makes it colder, fainter or silent.
               Black is the code's ink: canyons. White is its paper. The small black print on the white is the code again, tiny.
-              Pink lights that breathe are signs of life: something there has a sound of its own. Six kinds.
-              There are big ones and small ones. The deeper you go, the more small ones you see.
+              Pink lights that breathe are signs of life: each has a sound of its own. The deeper you go, the more small ones you see.
               The same code is always the same planet.
 
 A: SCAN       The ship stops and shines a light on the ground. You hear what's in the light, and only that.
               LEFT STICK moves the light. Let go near a sign of life and it settles on it.
               RIGHT STICK sizes it: sideways wider, up longer.
-              A takes it aboard.   X surprises you: the same place, heard another way.   B leaves.
+              A takes it aboard.   X surprises you: the same place, heard by another ear.   B leaves.
               Want to shape it? D-pad up/down picks a knob, left/right turns it:
-                 note (on a just scale), grains (specks to fog), time (0.25 to 16 s), echo, light (dark to thin), crush, play (loop or once)
+                 note (on the planet's own scale), motion (still to swarm), time (0.25 to 16 s), echo, light (dark to thin), crush, play (loop or once)
               Edges, towers and cracks say more than bare ground.
+
+PLANETS       Every code has its own root note, its own scale (14 kinds, some with no octaves at all), its own three materials,
+              its own air, and five species at home there. The surface tells you which.
+                 singing ground  a point circles over the hills, and its path is the sound wave
+                 bells, strings, bowing   glass, iron, wood, skin, bronze, bone, ice, stone, wire or salt
+                 choir           throats whose mouths follow the ground
+                 aurora          the patch as a picture of sound: across is time, away is pitch
+                 creatures, rain, machines, growls, storms, dust
+                 signals         somebody is sending, and what they send is the code
+              The land is the score: steps in the ground are the notes, high ground is high, the code's blacks and whites are the beat.
+              A sign of life in the light sings first. Now and then it's a stranger from another planet.
 
 SELECT        What's aboard. A hears one, Y flies back to where it was, X twice throws it overboard (into slivers/gone).
               START brings it all home.

@@ -28,10 +28,9 @@ void voice_run(Engine *e, float *o, int n);      /* stereo, adds nothing: overwr
 int  voice_spark(Engine *e, Spark *s);           /* 1: here's one (from the main thread, no lock) */
 typedef struct { int echo, light, crush; } Shape;         /* echo 0..5, light -5 dark .. 5 thin, crush 0..5. All 0: as it was found */
 /* a patch of ground as a loop whose end already meets its start, LEAD frames of what comes before its loop, then n. at: the eye. fx, fy: the patch's middle, wx, wy: its size */
-float *voice_scan(const World *w, const float *mother, const Ear *at, float fx, float fy, float wx, float wy, int pitch, int size, const Shape *shape, uint32_t roll, int n, volatile int *drop);
+float *voice_scan(const World *w, const float *mother, const Ear *at, float fx, float fy, float wx, float wy, int pitch, int size, const Shape *shape, uint32_t roll, int n, char *name, int name_n, volatile int *drop);     /* pitch: steps on the planet's own scale. size: -4 still .. 4 wild. roll: 0 as it is, more: heard by another ear. name: what it was */
 #define LEAD (RATE / 10)
 float voice_hz(const World *w, int pitch);
-const char *voice_pitch_name(int pitch);
 #define PITCH_LO (-14)
 #define PITCH_HI 14
 #endif

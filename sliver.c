@@ -93,9 +93,9 @@ Sliver *sliver_get(int i) { return i >= 0 && i < count ? &all[count - 1 - i] : N
 
 int sliver_keep(Sliver *s, const char *title, const float *piece, int a, int b, const uint32_t *screen, int x0, int x1, int y0, int y1)
 {
-    char t[40], p[140]; int n = 0, gap = 0;
+    char t[50], p[140]; int n = 0, gap = 0;
     const char *q = strstr(title, "://") ? strstr(title, "://") + 3 : title;
-    for (; *q && n < 32; q++) { int ok = (*q >= '0' && *q <= '9') || (*q >= 'a' && *q <= 'z') || (*q >= 'A' && *q <= 'Z'); if (ok) { if (gap && n && n < 31) t[n++] = '-'; t[n++] = *q; } gap = !ok; }
+    for (; *q && n < 42; q++) { int ok = (*q >= '0' && *q <= '9') || (*q >= 'a' && *q <= 'z') || (*q >= 'A' && *q <= 'Z'); if (ok) { if (gap && n && n < 41) t[n++] = '-'; t[n++] = *q; } gap = !ok; }
     t[n] = 0;
     if (mkdir("slivers", 0755) && errno != EEXIST) return 0;
     mkdir("slivers/looks", 0755);

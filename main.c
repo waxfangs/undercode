@@ -23,6 +23,7 @@
 #include "play.h"
 #include "scan.h"
 #include "sliver.h"
+#include "species.h"
 #include "version.h"
 #include "voice.h"
 #include "volkeys.h"
@@ -64,7 +65,7 @@ enum { J_MOTHER = 1, J_SCAN };
 typedef struct { int what, body, pitch, size, n; Shape shape; uint32_t roll; Ear at; float fx, fy, wx, wy; const float *mother; char code[CODE_MAX]; } Job;
 static pthread_mutex_t jl = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t jgo = PTHREAD_COND_INITIALIZER, jover = PTHREAD_COND_INITIALIZER;
-static Job jwant; static int jnew, jbusy, jquit, jout_what, jout_n; static float *jout;
+static Job jwant; static int jnew, jbusy, jquit, jout_what, jout_n; static float *jout; static char jout_name[40], heard_name[40], home_is[160];
 static volatile int jdrop;
 
 static void *worker(void *x)
@@ -75,12 +76,12 @@ static void *worker(void *x)
         if (!jnew) { pthread_cond_wait(&jgo, &jl); continue; }
         j = jwant; jnew = 0; jbusy = 1; jdrop = 0;
         pthread_mutex_unlock(&jl);
-        World w; int n = MOTHER;
+        World w; int n = MOTHER; char nm[40] = "";
         world_make(&w, j.code, j.body);
-        float *o = j.what == J_MOTHER ? voice_mother(&w) : (n = j.n, voice_scan(&w, j.mother, &j.at, j.fx, j.fy, j.wx, j.wy, j.pitch, j.size, &j.shape, j.roll, j.n, &jdrop));
+        float *o = j.what == J_MOTHER ? voice_mother(&w) : (n = j.n, voice_scan(&w, j.mother, &j.at, j.fx, j.fy, j.wx, j.wy, j.pitch, j.size, &j.shape, j.roll, j.n, nm, sizeof(nm), &jdrop));
         world_free(&w);
         pthread_mutex_lock(&jl);
-        free(jout); jout = o; jout_what = o ? j.what : 0; jout_n = n;
+        free(jout); jout = o; jout_what = o ? j.what : 0; jout_n = n; snprintf(jout_name, sizeof(jout_name), "%s", nm);
         if (jnew || jdrop) { free(jout); jout = NULL; jout_what = 0; }
         jbusy = 0;
         pthread_cond_broadcast(&jover);
@@ -97,7 +98,7 @@ static void job_none(void)                       /* nobody touches the mother af
     pthread_mutex_unlock(&jl);
 }
 static void job(const Job *j) { pthread_mutex_lock(&jl); jwant = *j; jnew = 1; jdrop = 1; pthread_cond_signal(&jgo); pthread_mutex_unlock(&jl); }
-static float *job_done(int *what, int *n) { pthread_mutex_lock(&jl); float *o = jnew || jbusy ? NULL : jout; if (o) { *what = jout_what; *n = jout_n; jout = NULL; } pthread_mutex_unlock(&jl); return o; }
+static float *job_done(int *what, int *n) { pthread_mutex_lock(&jl); float *o = jnew || jbusy ? NULL : jout; if (o) { *what = jout_what; *n = jout_n; jout = NULL; if (jout_what == J_SCAN) snprintf(heard_name, sizeof(heard_name), "%s", jout_name); } pthread_mutex_unlock(&jl); return o; }
 
 /* ---------- where we are ---------- */
 
@@ -148,6 +149,9 @@ static void enter(const char *code, int as)      /* a new place */
     memset(&eye, 0, sizeof(eye)); fetch.at = -100;
     vx = vy = vz = va = 0;
     codes_about(code, title, sizeof(title), more, sizeof(more));
+    Planet p; planet_of(&world, &p); home_is[0] = 0;        /* who lives here */
+    for (int i = 0; i < 5; i++) { char b[40]; species_name(&p, p.home[i], ~0u, b, sizeof(b)); size_t l = strlen(home_is); snprintf(home_is + l, sizeof(home_is) - l, "%s%s", i ? ", " : "", b); }
+    { size_t l = strlen(home_is); snprintf(home_is + l, sizeof(home_is) - l, "     %s, %s, %s", planet_stuff(&p, 0), planet_stuff(&p, 1), planet_stuff(&p, 2)); }
     j.what = J_MOTHER; j.body = world.body; snprintf(j.code, sizeof(j.code), "%s", code);
     job(&j);
     play_lock(); voice_world(eng, &world, NULL); play_unlock();
@@ -381,6 +385,7 @@ static void draw_label(int y0)
     float a = 1 - ease(.02f, .10f, eye.z);
     text_fit(y0, T_MID, INK_, a, title, 860);
     text_fit(y0 + 40, T_SMALL, FAINT, a, more, 860);
+    if (T >= hint_until) text_fit(y0 + 84, T_SMALL, 0xffcf6f69, a * ease(0, 1, (float)(T - hint_until)), home_is, 940);
 }
 
 static void draw_shelf(int at, float slide)
@@ -632,9 +637,10 @@ int main(void)
                 else {
                     static Sliver s; int x0, x1, y0, y1; memset(&s, 0, sizeof(s)); patch_box(&x0, &x1, &y0, &y1);
                     s.once = once; s.body = world.body; s.pitch = pitch; s.size = size_; s.at = ear(); s.code = world.code;
-                    if (sliver_keep(&s, title, piece, 0, piece_n, land, x0, x1, y0, y1)) {
+                    char called[130]; snprintf(called, sizeof(called), "%s %s", heard_name, strstr(title, "://") ? strstr(title, "://") + 3 : title);
+                    if (sliver_keep(&s, called, piece, 0, piece_n, land, x0, x1, y0, y1)) {
                         fetch.at = T; fetch.x = (x0 + x1) * .5f; fetch.y = (y0 + y1) * .5f; fetch.w = x1 - x0; fetch.h = y1 - y0;
-                        say("aboard: %d", sliver_count()); nlog("collected, %.2f s", s.frames / (double)RATE);
+                        say("%s, aboard", heard_name); nlog("collected %s, %.2f s", heard_name, s.frames / (double)RATE);
                     } else say("couldn't keep it: %s", errno ? strerror(errno) : "no room");
                 }
             }
@@ -741,11 +747,11 @@ int main(void)
                 if (T < hint_until && T - born > 1.2) text_mid(724, T_SMALL, FAINT, clamp((float)(hint_until - T), 0, 1) * (1 - ease(.02f, .1f, eye.z)), "left stick flies     right stick falls in");
                 if (inside() > .95f) { const char *t = sliver_count() ? "A scan     B rise     SELECT what's aboard" : "A scan     B rise"; g_text(SW - 40 - g_text_w(T_SMALL, t), SH - 32, T_SMALL, 0xff3a3437, 1, t); }
             } else {
-                static const char *const LEN[9] = { "specks", "tiny", "short", "shorter", "plain", "longer", "long", "smears", "fog" }, *const NAME[KNOBS] = { "note", "grains", "time", "echo", "light", "crush", "play" };
-                char b[40]; int oct = pitch >= 0 ? pitch / 7 : -((6 - pitch) / 7), y = (int)sill + 14;
+                static const char *const LEN[9] = { "still", "sparse", "slow", "calm", "plain", "lively", "busy", "wild", "swarm" }, *const NAME[KNOBS] = { "note", "motion", "time", "echo", "light", "crush", "play" };
+                char b[40]; int y = (int)sill + 14;
                 for (int i = 0; i < KNOBS; i++) {
                     int x = 86 + i * 142, on = i == knob;
-                    if (i == K_NOTE) { if (oct) snprintf(b, sizeof(b), "%s  %+d", voice_pitch_name(pitch), oct); else snprintf(b, sizeof(b), "%s", voice_pitch_name(pitch)); }
+                    if (i == K_NOTE) { if (pitch) snprintf(b, sizeof(b), "%+d", pitch); else snprintf(b, sizeof(b), "home"); }
                     else if (i == K_GRAIN) snprintf(b, sizeof(b), "%s", LEN[size_ + 4]);
                     else if (i == K_TIME) snprintf(b, sizeof(b), "%g s", (double)patch_s());
                     else if (i == K_LIGHT) { if (shape.light) snprintf(b, sizeof(b), "%s %d", shape.light < 0 ? "dark" : "thin", abs(shape.light)); else snprintf(b, sizeof(b), "plain"); }
@@ -754,6 +760,9 @@ int main(void)
                     if (on) g_rect(x - 66, y - 2, 132, 62, 0xff221e21, 1);
                     g_text(x - g_text_w(T_SMALL, NAME[i]) / 2, y, T_SMALL, on ? 0xffff9a93 : 0xff8b8186, 1, NAME[i]);
                     g_text(x - g_text_w(T_MID, b) / 2, y + 24, T_MID, on ? 0xffffffff : 0xff3a3437, 1, b);
+                }
+                if (heard_name[0] && piece && !patch.stale) {         /* what we're hearing */
+                    int tw = g_text_w(T_MID, heard_name); g_rect(512 - tw / 2 - 22, (int)sill - 62, tw + 44, 42, 0xff141216, .82f); text_mid((int)sill - 57, T_MID, 0xffffffff, 1, heard_name);
                 }
                 /* the three buttons that matter, as they look on the Brick */
                 static const struct { const char *key, *does; } DO[3] = { { "A", "take it" }, { "X", "surprise me" }, { "B", "leave" } };
