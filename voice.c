@@ -364,10 +364,10 @@ float *voice_scan(const World *w, const float *mother, const Ear *at, float fx, 
     if (roll) { kind = (kind + (int)roll * 5) % SPECIES; seed += roll * 2654435761u; }                                           /* another ear */
     species_name(&p, kind, seed, name, name_n);
     float up = planet_note(&p, pitch) / p.root;
-#define SING(kd, sd, bz, gain) do { if ((kd) == S_DUST) dust(w, mother, at, fx, fy, wx, wy, pitch, bz, sd, ring, n, gain, drop); else species_sing(kd, w, &p, sd, fx, fy, at->a, wx, wy, up, bz, ring, n, gain, drop); } while (0)
-    SING(kind, seed, size, 1.f);
-    if (lives > 1 && !*drop) { int q = p.home[(lead[1].seed >> 13) % 5]; if (q == kind) q = p.home[((lead[1].seed >> 13) + 1) % 5]; SING(q, lead[1].seed + roll, size - 1, .26f); }
-    else if (!*drop && (seed >> 6) % 4 == 0) { int q = home != kind ? home : p.home[(seed >> 9) % 5]; if (q != kind) SING(q, seed ^ 0x5bd1e995u, size - 2, lives ? .15f : .22f); }
+#define HEAR(kd, sd, bz, gain) do { if ((kd) == S_DUST) dust(w, mother, at, fx, fy, wx, wy, pitch, bz, sd, ring, n, gain, drop); else species_sing(kd, w, &p, sd, fx, fy, at->a, wx, wy, up, bz, ring, n, gain, drop); } while (0)
+    HEAR(kind, seed, size, 1.f);
+    if (lives > 1 && !*drop) { int q = p.home[(lead[1].seed >> 13) % 5]; if (q == kind) q = p.home[((lead[1].seed >> 13) + 1) % 5]; HEAR(q, lead[1].seed + roll, size - 1, .26f); }
+    else if (!*drop && (seed >> 6) % 4 == 0) { int q = home != kind ? home : p.home[(seed >> 9) % 5]; if (q != kind) HEAR(q, seed ^ 0x5bd1e995u, size - 2, lives ? .15f : .22f); }
     Shape room = { p.room, 0, 0 };
     if (*drop || !bend(ring, n, &room, drop) || !bend(ring, n, shape, drop) || *drop) { free(o); return NULL; }
     for (int i = 0; i < LEAD; i++) { int j = n - 1 - i % n; o[2 * (LEAD - 1 - i)] = ring[2 * j]; o[2 * (LEAD - 1 - i) + 1] = ring[2 * j + 1]; }

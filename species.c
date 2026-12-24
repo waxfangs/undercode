@@ -417,14 +417,14 @@ static void sing_storm(Ctx *c)
 
 void species_sing(int kind, const World *w, const Planet *p, uint32_t seed, float x, float y, float a, float wx, float wy, float up, int busy, float *ring, int n, float gain, volatile int *drop)
 {
-    static void (*const SING[SPECIES])(Ctx *) = { sing_ground, sing_bells, sing_strings, sing_choir, sing_aurora, sing_creatures, sing_rain, sing_machine, sing_signal, sing_bowed, sing_growl, sing_storm, 0 };
-    if (kind < 0 || kind >= SPECIES || !SING[kind]) return;
+    static void (*const VOICE[SPECIES])(Ctx *) = { sing_ground, sing_bells, sing_strings, sing_choir, sing_aurora, sing_creatures, sing_rain, sing_machine, sing_signal, sing_bowed, sing_growl, sing_storm, 0 };
+    if (kind < 0 || kind >= SPECIES || !VOICE[kind]) return;
     Ctx *c = calloc(1, sizeof(*c)); float *o = calloc((size_t)n * 2, sizeof(float)); double sq = 0, ml = 0, mr = 0; float pk = 1e-5f;
     if (!c || !o) { free(c); free(o); return; }
     c->o = o; c->n = n; c->w = w; c->p = p; c->sec = (float)n / RATE; c->up = up; c->x = x; c->y = y; c->a = a; c->wx = wx; c->wy = wy; c->busy = busy; c->seed = seed; c->drop = drop;
     rnd_seed(&c->r, seed, 99);
     read_land(&c->l, w, p, &c->r, x, y, a, wx, wy, c->sec, busy);
-    SING[kind](c);
+    VOICE[kind](c);
     for (int i = 0; i < n; i++) { ml += o[2 * i]; mr += o[2 * i + 1]; }
     ml /= n; mr /= n;
     for (int i = 0; i < n; i++) { float l = o[2 * i] -= (float)ml, r = o[2 * i + 1] -= (float)mr; sq += l * l + r * r; if (fabsf(l) > pk) pk = fabsf(l); if (fabsf(r) > pk) pk = fabsf(r); }
